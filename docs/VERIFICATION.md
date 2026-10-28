@@ -11,6 +11,10 @@ Windows x64, 28 de outubro de 2026.
 - Clique real na extensão → service worker → Native Messaging → executável publicado → pipe local → fila real → MP3 concluído em 192 kbps, validado por ffprobe. O teste usou `--verify-browser-bridge` e uma pasta isolada em `work/`, sem modificar o histórico normal.
 - A conexão do host também foi testada por stdin/stdout binário com framing e resposta UTF-8. Os registros usados pelo navegador de teste foram restaurados após a verificação.
 - Os testes de named pipe verificam a espera pela abertura do app, confirmação, repetição de pedidos e rejeição de identificador reaproveitado para outro vídeo.
+- O [GitHub Actions aprovou a compilação, os testes .NET, os testes de mensagens e o teste de navegador](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40763160613) no commit da distribuição.
+- O instalador 1.1.0 foi executado com `/S` sobre a instalação 1.0.0. Foram conferidos versão, hashes dos arquivos e o registro do host do Chrome. O hash do perfil do usuário permaneceu igual ao anterior à atualização.
+- Um novo perfil isolado do Chromium carregou a extensão da pasta instalada e confirmou a conexão com o host instalado, na versão 1.1.0, usando apenas o registro criado pelo instalador. A extensão não foi ativada no perfil pessoal do Chrome.
+- Instalador, ZIP e checksums foram publicados na [release privada v1.1.0](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.1.0), após conferir os hashes dos três assets no GitHub.
 
 ## Ajuste da tela principal (incluído em 1.1.0)
 
