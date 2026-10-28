@@ -1,5 +1,10 @@
 const hosts = new Set(["www.youtube.com", "youtube.com", "m.youtube.com"]);
 
+export function isYouTubePage(input) {
+  try { const url = new URL(input); return url.protocol === "https:" && !url.port && !url.username && !url.password && hosts.has(url.hostname); }
+  catch { return false; }
+}
+
 export function videoUrl(input) {
   try {
     const url = new URL(input);
@@ -10,10 +15,12 @@ export function videoUrl(input) {
   } catch { return null; }
 }
 
-export function authorizedMessage(message, sender, extensionId, helpUrl) {
+export function authorizedMessage(message, sender, extensionId, helpUrl, currentTabUrl) {
   if (!message || sender.id !== extensionId) return false;
   if (sender.url === helpUrl) return message.type === "PING";
-  const current = videoUrl(sender.url);
-  if (!current || sender.frameId !== 0) return false;
+  // sender.url can remain the document's original URL after YouTube SPA navigation.
+  // Trust its origin, then compare the request to the current URL read via tabs.get.
+  const current = videoUrl(currentTabUrl);
+  if (!current || !isYouTubePage(sender.url) || sender.frameId !== 0) return false;
   return message.type === "OPEN_HELP" || (message.type === "DOWNLOAD" && videoUrl(message.url) === current && /^[a-f0-9-]{36}$/i.test(message.requestId ?? ""));
 }

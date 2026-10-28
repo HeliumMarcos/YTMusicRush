@@ -1,6 +1,6 @@
 # Extensão do Chrome — YTMusicRush
 
-A extensão coloca um botão **Baixar MP3** abaixo do vídeo no YouTube. O clique envia somente o vídeo atual para a fila do aplicativo instalado, usando a pasta e a qualidade salvas no YTMusicRush. Links de playlists preservam apenas o vídeo em reprodução.
+A extensão coloca um botão **Baixar MP3** acima do vídeo, à direita no YouTube. O clique envia somente o vídeo atual para a fila do aplicativo instalado, usando a pasta e a qualidade salvas no YTMusicRush. Links de playlists preservam apenas o vídeo em reprodução.
 
 ## Ativar
 
@@ -18,6 +18,8 @@ A instalação local segue o [procedimento oficial do Chrome para extensões sem
 Manifest V3, botão isolado em Shadow DOM, observador de mudanças e navegação interna do YouTube. O service worker valida a origem, o quadro principal e se o link corresponde ao vídeo da aba antes de chamar Native Messaging.
 
 O host nativo é o próprio `YTMusicRush.exe`, em um modo sem janela reconhecido pela origem da extensão. Ele valida a origem e o formato da mensagem, abre o app quando necessário e envia o pedido por um named pipe restrito ao usuário atual. O app confirma a entrada na fila antes de a extensão mostrar sucesso. Pedidos repetidos com o mesmo identificador são reconhecidos. Não há servidor HTTP local, cookies, leitura de conta ou serviço remoto do YTMusicRush.
+
+Desde a versão 1.2.1, o service worker consulta a URL atual com `chrome.tabs.get` antes de validar o vídeo. Isso permite trocar de vídeo pelas recomendações sem recarregar a página; `sender.url` pode continuar apontando para o documento inicial. As permissões de host ficam restritas aos mesmos três endereços do YouTube declarados nos content scripts. Não há permissão para consultar endereços de outras páginas. Após atualizar, recarregue a extensão e a página do YouTube.
 
 - Host: `com.ytmusicrush.bridge`.
 - ID fixo da extensão: `fdjdjedbnfebocdbjfkpildhcmcobmjc`.

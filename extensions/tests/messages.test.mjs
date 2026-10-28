@@ -11,13 +11,21 @@ const sender = { id: extensionId, url, frameId: 0 };
 const message = { type: "DOWNLOAD", url, requestId: "ae0651ba-2cd7-4622-bcb7-66cd07f5f12a" };
 
 test("only current YouTube video requests reach the native host", () => {
-  assert.ok(authorizedMessage(message, sender, extensionId, helpUrl));
-  assert.ok(authorizedMessage({ ...message, url: url + "&list=PL1234567890abc" }, sender, extensionId, helpUrl));
-  assert.equal(authorizedMessage({ ...message, url: "https://youtube.com/watch?v=BaW_jenozKc" }, sender, extensionId, helpUrl), false);
+  assert.ok(authorizedMessage(message, sender, extensionId, helpUrl, url));
+  assert.ok(authorizedMessage({ ...message, url: url + "&list=PL1234567890abc" }, sender, extensionId, helpUrl, url));
+  assert.equal(authorizedMessage({ ...message, url: "https://youtube.com/watch?v=BaW_jenozKc" }, sender, extensionId, helpUrl, url), false);
   for (const change of [{ id: "other" }, { url: "https://example.com" }, { frameId: 1 }])
-    assert.equal(authorizedMessage(message, { ...sender, ...change }, extensionId, helpUrl), false);
-  assert.equal(authorizedMessage({ ...message, type: "execute" }, sender, extensionId, helpUrl), false);
-  assert.equal(authorizedMessage({ ...message, requestId: "bad" }, sender, extensionId, helpUrl), false);
+    assert.equal(authorizedMessage(message, { ...sender, ...change }, extensionId, helpUrl, url), false);
+  assert.equal(authorizedMessage({ ...message, type: "execute" }, sender, extensionId, helpUrl, url), false);
+  assert.equal(authorizedMessage({ ...message, requestId: "bad" }, sender, extensionId, helpUrl, url), false);
+});
+test("sidebar SPA navigation uses the current tab instead of the original document URL", () => {
+  const next = "https://www.youtube.com/watch?v=BaW_jenozKc";
+  assert.ok(authorizedMessage({ ...message, url: next }, sender, extensionId, helpUrl, next));
+  assert.ok(authorizedMessage(message, { ...sender, url: "https://www.youtube.com/" }, extensionId, helpUrl, url));
+  assert.equal(authorizedMessage(message, sender, extensionId, helpUrl, next), false);
+  assert.equal(authorizedMessage(message, sender, extensionId, helpUrl, undefined), false);
+  assert.equal(authorizedMessage(message, sender, extensionId, helpUrl, "https://example.com"), false);
 });
 test("connection checks are limited to the extension help page", () => {
   assert.ok(authorizedMessage({ type: "PING" }, { id: extensionId, url: helpUrl }, extensionId, helpUrl));
@@ -36,5 +44,6 @@ test("public key, native origins and minimum permissions agree", async () => {
   const actualId = digest.replace(/[0-9a-f]/g, char => String.fromCharCode(97 + parseInt(char, 16)));
   assert.equal(actualId, extensionId); assert.deepEqual(host.allowed_origins, [`chrome-extension://${extensionId}/`]);
   assert.deepEqual(manifest.permissions, ["nativeMessaging"]); assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.host_permissions, manifest.content_scripts[0].matches);
   assert.equal(manifest.content_scripts[0].all_frames, false);
 });

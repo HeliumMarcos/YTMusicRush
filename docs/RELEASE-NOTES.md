@@ -1,22 +1,15 @@
-# YTMusicRush 1.2.0 — Etapa 1: fila confiável e identidade azul
+# YTMusicRush 1.2.1 — Botão compacto acima do vídeo
 
-Primeira entrega do plano de melhorias, com prioridade para a preservação das tarefas.
+- Nome **YTMusicRush** à esquerda e botão **Baixar MP3** à direita, acima do vídeo.
+- Conjunto alinhado à direita do player, com botão de 30 px e margem de 8 px até o vídeo.
+- Posicionamento adaptado ao modo cinema, sem alterar a largura do vídeo; controles ocultos em tela cheia.
+- Corrigida a rejeição do link após trocar de vídeo pelas recomendações laterais do YouTube. A extensão consulta o endereço atual da própria aba em vez de usar o endereço inicial do documento.
+- A validação continua limitada ao YouTube e ao quadro principal. A permissão de host cobre apenas os mesmos endereços do YouTube onde o botão já aparece.
 
-- Fila recuperável separada do histórico no armazenamento v3, com leitura dos perfis antigos.
-- Pendentes e falhas sobrevivem mesmo com histórico desativado ou mais de 100 concluídos.
-- Salvamento de transições de status e de progresso durante transferências contínuas.
-- Aviso de tarefas recuperadas com ação para retomar; a retomada continua explícita.
-- “Limpar concluídos” preserva falhas e tarefas pendentes.
-- Atualização de thumbnails corrigida; durações longas mostram horas; restrição de idade classificada corretamente.
-- Status de cada item e indicador de saúde das ferramentas mais claros.
-- Novo ícone com moldura escura, fundo azul e símbolo de música/download. Cores de destaque azuis no app e na extensão.
+## Atualizar
 
-O plano completo está em `docs/ROADMAP.md`. A atualização assistida do motor, acessibilidade/layout compacto, gestão em massa e recursos de biblioteca seguem nas próximas etapas.
+Instale **YTMusicRush-1.2.1-win-x64-Setup.exe** e recarregue a extensão em `chrome://extensions`. Depois recarregue a página do YouTube. Se o Chrome solicitar acesso ao YouTube após atualizar as permissões, permita esse acesso para que a extensão confira o vídeo atual.
 
-## Instalar
+A extensão também está em **YTMusicRush-1.2.1-Chrome.zip**. A pasta instalada é `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension`; o ZIP requer o aplicativo instalado para enviar o download.
 
-Use **YTMusicRush-1.2.0-win-x64-Setup.exe**, com .NET, yt-dlp, FFmpeg, ffprobe, Node e extensão incluídos. O arquivo **SHA256SUMS.txt** contém os hashes do instalador e de **YTMusicRush-1.2.0-Chrome.zip**.
-
-Após atualizar, recarregue a extensão em `chrome://extensions` e recarregue o YouTube. Para a primeira ativação, use “Carregar sem compactação” na pasta `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension`.
-
-A instalação preserva músicas e preferências. A mudança não reconstrói registros que já tenham sido descartados por versões anteriores. Repositório e release privados, Windows x64; instalador sem assinatura digital.
+**SHA256SUMS.txt** contém os hashes dos dois arquivos. A instalação preserva músicas e preferências. Repositório e release privados, Windows x64, instalador sem assinatura digital.

@@ -1,16 +1,24 @@
-import { authorizedMessage, videoUrl } from "./youtube.js";
+import { authorizedMessage, isYouTubePage, videoUrl } from "./youtube.js";
 
 const host = "com.ytmusicrush.bridge";
 const helpUrl = chrome.runtime.getURL("options.html");
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (!authorizedMessage(message, sender, chrome.runtime.id, helpUrl)) {
-    respond({ ok: false, message: "Abra um vídeo do YouTube para usar o YTMusicRush." });
-    return false;
+  void handleMessage(message, sender, respond).catch(() => respond({ ok: false, message: "Não foi possível confirmar o vídeo atual. Aguarde a página carregar e tente novamente." }));
+  return true;
+});
+
+async function handleMessage(message, sender, respond) {
+  const fromHelp = sender.id === chrome.runtime.id && sender.url === helpUrl;
+  const fromYouTube = sender.id === chrome.runtime.id && sender.frameId === 0 && isYouTubePage(sender.url) && Number.isInteger(sender.tab?.id);
+  const currentTabUrl = fromYouTube ? (await chrome.tabs.get(sender.tab.id)).url : undefined;
+  if ((!fromHelp && !fromYouTube) || !authorizedMessage(message, sender, chrome.runtime.id, helpUrl, currentTabUrl)) {
+    respond({ ok: false, message: "O vídeo mudou ou ainda está carregando. Aguarde e clique em Baixar MP3 novamente." });
+    return;
   }
   if (message.type === "OPEN_HELP") {
-    chrome.runtime.openOptionsPage(); respond({ ok: true }); return false;
+    await chrome.runtime.openOptionsPage(); respond({ ok: true }); return;
   }
   const request = message.type === "PING" ? { action: "ping" } : { action: "download", url: videoUrl(message.url), requestId: message.requestId };
   let answered = false;
@@ -23,5 +31,4 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory });
     } else answer({ ok: false, message: "O aplicativo não confirmou o pedido. Confira a fila do YTMusicRush." });
   });
-  return true;
-});
+}

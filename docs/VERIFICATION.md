@@ -2,6 +2,13 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.2.1 — posição e navegação lateral no YouTube
+
+- 5 testes Node aprovados, incluindo o caso em que o documento original permanece no vídeo A e a aba já está no vídeo B. O pedido de B é aceito; um pedido que não corresponde ao vídeo atual continua sendo rejeitado.
+- Teste Chromium percorre o botão, clique sintético rejeitado, clique em recomendação com navegação no mesmo documento e confirmação do URL encaminhado ao transporte nativo. O transporte é simulado nesse teste para evitar downloads de vídeos recomendados aleatórios.
+- Geometria conferida: marca à esquerda, botão de 30 px alinhado à direita e espaço de 8 px entre os controles e o vídeo. Modo cinema mantém a largura do player; tela cheia remove os controles e ao sair eles reaparecem.
+- Repetido na página real do YouTube, incluindo clique em uma recomendação visível na lateral e conferência de que o novo vídeo foi encaminhado. Capturas em `docs/screenshots/chrome-posicao.png` e `chrome-cinema.png`.
+
 ## Atualização 1.2.0 — primeira etapa do plano
 
 - 61 testes .NET em Release e 4 testes de mensagens da extensão aprovados. Sem falhas; compilação final sem avisos.
