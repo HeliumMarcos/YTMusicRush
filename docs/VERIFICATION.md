@@ -2,7 +2,15 @@
 
 Windows x64, 28 de outubro de 2026.
 
-## Atualização 1.2.1 — posição e navegação lateral no YouTube
+## Atualização 1.3.0 — qualidade automática e download ao colar
+
+- 65 testes .NET aprovados, incluindo padrões de qualidade/colar, persistência de uma escolha explícita de desativar, restauração de padrões e preservação do modo das tarefas antigas.
+- Conferidos argumentos: `bestaudio/best` tanto no modo automático quanto nos presets; MP3 automático usa `--audio-quality 0`, preset de 256 usa `256K`. Não é imposto resampling. Metadados da fonte sobrevivem ao salvamento da fila.
+- Download real do vídeo `MgY01n03QLU` concluído em pasta de diagnóstico isolada: fonte Opus 136,351 kbps / 48 kHz / estéreo; resultado MP3 VBR com bitrate médio de áudio medido pelo ffprobe de 270,877 kbps / 48 kHz / estéreo. Esse valor é medido para esse arquivo, não uma equivalência fixa entre codecs.
+- Configurações renderizadas em Skia: **Melhor disponível → MP3** selecionado e **Colou, baixou** ligado. Um valor explícito `false` para download ao colar continua sendo persistido; perfis novos e restauração dos padrões ativam a opção.
+- Teste Chromium aprovado para posicionamento, modo cinema, tela cheia, navegação no mesmo documento e envio do vídeo atual ao transporte nativo simulado. Cinco testes Node aprovados.
+
+## Extensão incluída em 1.3.0 — posição e navegação lateral no YouTube
 
 - 5 testes Node aprovados, incluindo o caso em que o documento original permanece no vídeo A e a aba já está no vídeo B. O pedido de B é aceito; um pedido que não corresponde ao vídeo atual continua sendo rejeitado.
 - Teste Chromium percorre o botão, clique sintético rejeitado, clique em recomendação com navegação no mesmo documento e confirmação do URL encaminhado ao transporte nativo. O transporte é simulado nesse teste para evitar downloads de vídeos recomendados aleatórios.

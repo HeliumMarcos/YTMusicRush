@@ -6,17 +6,18 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.2.1-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
 ## Usar
 
-Cole um link e clique em **Baixar MP3** ou pressione Enter. Você também pode arrastar o link para a janela. Em playlists, escolha a playlist inteira ou apenas a música do link.
+Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Em playlists, escolha a playlist inteira ou apenas a música do link.
 
 - Duas transferências simultâneas, com pausa, retomada, cancelamento e nova tentativa.
 - Vídeos, Shorts, links curtos, mobile, YouTube Music e playlists de até 100 itens.
-- Qualidades de 128, 192, 256 e 320 kbps; 192 é o padrão. A fonte original limita a qualidade percebida.
+- **Melhor disponível → MP3** pré-selecionado: seleciona a melhor fonte de áudio oferecida pelo YouTube e converte para MP3 VBR de alta qualidade (`--audio-quality 0`). Os bitrates fixos de 128, 192, 256 e 320 kbps continuam disponíveis. A conversão não aumenta a qualidade da fonte nem estabelece equivalência exata entre codecs.
+- Codec, bitrate aproximado e frequência da fonte aparecem no item após a identificação. Arquivos do modo VBR têm `[VBR]` no nome para não reutilizar um MP3 antigo de bitrate fixo.
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
 - Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
 - Temas escuro e claro, feedback visual e notificações de conclusão.

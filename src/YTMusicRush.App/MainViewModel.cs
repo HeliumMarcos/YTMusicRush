@@ -51,17 +51,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private AppSettings _draft = new();
     public string DraftDestination { get => _draft.Destination; set => SetDraftDestination(value); }
     private void SetDraftDestination(string value) { _draft.Destination = value; Raise(nameof(DraftDestination)); }
-    public int DraftQuality { get => _draft.Quality; set { _draft.Quality = value; Raise(nameof(Is128)); Raise(nameof(Is192)); Raise(nameof(Is256)); Raise(nameof(Is320)); } }
-    public bool Is128 { get => DraftQuality == 128; set { if (value) DraftQuality = 128; } }
-    public bool Is192 { get => DraftQuality == 192; set { if (value) DraftQuality = 192; } }
-    public bool Is256 { get => DraftQuality == 256; set { if (value) DraftQuality = 256; } }
-    public bool Is320 { get => DraftQuality == 320; set { if (value) DraftQuality = 320; } }
+    public int DraftQuality { get => _draft.Quality; set { _draft.Quality = value; _draft.BestQuality = false; RefreshQuality(); } }
+    public bool IsBest { get => _draft.BestQuality; set { if (value) { _draft.BestQuality = true; RefreshQuality(); } } }
+    private void RefreshQuality() { foreach (var name in new[] { nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320) }) Raise(name); }
+    public bool Is128 { get => !IsBest && DraftQuality == 128; set { if (value) DraftQuality = 128; } }
+    public bool Is192 { get => !IsBest && DraftQuality == 192; set { if (value) DraftQuality = 192; } }
+    public bool Is256 { get => !IsBest && DraftQuality == 256; set { if (value) DraftQuality = 256; } }
+    public bool Is320 { get => !IsBest && DraftQuality == 320; set { if (value) DraftQuality = 320; } }
     public bool DraftAutoPaste { get => _draft.AutoPaste; set { _draft.AutoPaste = value; Raise(); } }
     public bool DraftNotifications { get => _draft.Notifications; set { _draft.Notifications = value; Raise(); } }
     public bool DraftHistory { get => _draft.History; set { _draft.History = value; Raise(); } }
     public bool DraftDark { get => _draft.Theme == "dark"; set { if (value) { _draft.Theme = "dark"; Raise(); Raise(nameof(DraftLight)); } } }
     public bool DraftLight { get => _draft.Theme == "light"; set { if (value) { _draft.Theme = "light"; Raise(); Raise(nameof(DraftDark)); } } }
-    public string QualityLabel => $"{Settings.Quality} kbps";
+    public string QualityLabel => Settings.BestQuality ? "Melhor disponível · MP3 VBR" : $"{Settings.Quality} kbps";
     public string DestinationLabel => Path.GetFileName(Settings.Destination.TrimEnd(Path.DirectorySeparatorChar));
     private string _toast = "";
     public string Toast { get => _toast; set { if (Set(ref _toast, value)) Raise(nameof(HasToast)); } }
@@ -167,7 +169,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (Settings.AutoPaste && YouTubeLink.Parse(Url) is not null) await SubmitAsync();
     }
     public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
-    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
+    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
     public async Task SaveSettingsAsync()
     {
         _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);

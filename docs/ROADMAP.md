@@ -13,6 +13,13 @@ Planejamento de 28 de outubro de 2026. Entregas por etapa, com testes e instalad
 | 7 — Integração e distribuição | Média/Baixa | Adicionar pelo Chrome em segundo plano com “Ver na fila”; onboarding e estado de conexão; verificar app fechado/aberto/atualizado; instalação/atualização de extensão; assinatura de código quando houver certificado; avaliar publicação na loja e compatibilidade de políticas antes de prometer distribuição. | Testes de handoff e atualização preservam fila/perfil; documentação de ativação clara; builds reproduzíveis e hashes publicados. | Planejada |
 | 8 — Expansões opcionais | Baixa | Canais/coleções após consolidar lotes; avaliar navegador integrado somente se a extensão não atender ao fluxo; outros sistemas após validar ferramentas e empacotamento. | Necessidade demonstrada e escopo próprio; não aumentar o custo do fluxo principal sem benefício medido. | Planejada |
 
+## Ajustes solicitados antes da etapa 2 — versão 1.3.0
+
+- Botão da extensão compacto acima do vídeo e à direita; marca à esquerda. Navegação pelas recomendações passa a validar o endereço atual da aba.
+- Melhor fonte do YouTube convertida para MP3 VBR de alta qualidade como opção padrão; presets fixos continuam disponíveis. Exibição das características da fonte, sem equivalência exata entre codecs.
+- **Colou, baixou** ligado por padrão, com possibilidade de desativar e persistir a escolha. A seleção de playlist continua explícita.
+- Esses ajustes antecipam parte do fluxo de áudio; as demais entregas das etapas 2 a 8 continuam planejadas.
+
 ## Escopo da entrega 1.2.0
 
 - `library.json` v3: `pendingJobs` independente de `historyJobs`; leitura compatível com v1/v2. Pendentes incluem falhas que ainda podem ser repetidas. Apenas concluídos/cancelados ficam sujeitos à opção de histórico e aos últimos 100 registros. A ordem visual é preservada.

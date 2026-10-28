@@ -66,10 +66,14 @@ public sealed class UiTests
     {
         var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show();
         vm.OpenSettingsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.IsBest); Assert.False(vm.Is192);
+        Assert.True(vm.DraftAutoPaste);
+        Assert.True(window.FindControl<RadioButton>("BestQualityOption")!.IsChecked);
         Assert.True(vm.IsSettingsOpen); Assert.True(window.FindControl<Border>("SettingsPanel")!.IsEffectivelyVisible);
         vm.Is320 = true; Assert.Equal(320, vm.DraftQuality); Assert.Equal(192, vm.Settings.Quality);
         vm.CloseSettingsCommand.Execute(null); Assert.False(vm.IsSettingsOpen);
         vm.OpenSettingsCommand.Execute(null); Assert.Equal(192, vm.DraftQuality);
+        Assert.True(vm.IsBest);
         window.Close();
     }
     [AvaloniaFact]
@@ -77,13 +81,15 @@ public sealed class UiTests
     {
         using var temp = new TempDirectory(); var vm = new MainViewModel();
         await vm.InitializeAsync(Path.Combine(temp.Path, "missing-tools"), Path.Combine(temp.Path, "profile"), null);
-        vm.OpenSettings(); vm.Is256 = true; vm.DraftAutoPaste = true; vm.DraftLight = true; vm.DraftDestination = temp.Path;
+        vm.OpenSettings(); vm.Is256 = true; vm.DraftAutoPaste = false; vm.DraftLight = true; vm.DraftDestination = temp.Path;
         await vm.SaveSettingsAsync();
-        Assert.Equal(256, vm.Settings.Quality); Assert.True(vm.Settings.AutoPaste); Assert.Equal("light", vm.Settings.Theme);
+        Assert.Equal(256, vm.Settings.Quality); Assert.False(vm.Settings.AutoPaste); Assert.Equal("light", vm.Settings.Theme);
         Assert.False(vm.IsSettingsOpen);
         await vm.DisposeAsync();
         var reopened = await new YTMusicRush.Core.LibraryStore(Path.Combine(temp.Path, "profile")).LoadAsync();
         Assert.Equal(256, reopened.Settings.Quality); Assert.Equal(temp.Path, reopened.Settings.Destination);
+        Assert.False(reopened.Settings.BestQuality);
+        Assert.False(reopened.Settings.AutoPaste);
     }
     [AvaloniaFact]
     public void FilterChangesEmptyMessagesAndRadioState()
@@ -91,7 +97,7 @@ public sealed class UiTests
         var vm = new MainViewModel(); vm.CompletedCommand.Execute(null);
         Assert.True(vm.CompletedFilter); Assert.Equal("Suas músicas vão aparecer aqui.", vm.EmptyTitle);
         vm.OpenSettings(); vm.Is128 = true; Assert.True(vm.Is128); Assert.False(vm.Is192);
-        vm.RestoreCommand.Execute(null); Assert.True(vm.Is192); Assert.True(vm.DraftDark);
+        vm.RestoreCommand.Execute(null); Assert.True(vm.IsBest); Assert.True(vm.DraftDark); Assert.True(vm.DraftAutoPaste);
     }
 
     [AvaloniaFact]

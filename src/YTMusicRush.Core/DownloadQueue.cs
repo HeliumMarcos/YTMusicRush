@@ -62,7 +62,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             {
                 if (active.Count >= 100) break;
                 if (!active.Add(entry.Url)) continue;
-                _jobs.Add(new() { Url = entry.Url, Title = entry.Title ?? "Encontrando sua música…", Channel = entry.Channel ?? "YouTube", Quality = settings.Quality, Destination = settings.Destination, Status = JobStatus.Queued }); added++;
+                _jobs.Add(new() { Url = entry.Url, Title = entry.Title ?? "Encontrando sua música…", Channel = entry.Channel ?? "YouTube", Quality = settings.Quality, BestQuality = settings.BestQuality, Destination = settings.Destination, Status = JobStatus.Queued }); added++;
             }
         }
         Notify(); Pump(); return added;
@@ -129,7 +129,7 @@ public sealed class DownloadQueue : IAsyncDisposable
 
     public IReadOnlyList<string> BuildArguments(DownloadJob job, string temporary)
     {
-        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3", "--audio-quality", $"{job.Quality}K", "--embed-metadata", "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", "%(title).160B [%(id)s].%(ext)s", "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
+        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3", "--audio-quality", job.BestQuality ? "0" : $"{job.Quality}K", "--embed-metadata", "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", job.BestQuality ? "%(title).160B [%(id)s] [VBR].%(ext)s" : "%(title).160B [%(id)s].%(ext)s", "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j,\"sourceCodec\":%(acodec)j,\"sourceBitrate\":%(abr)j,\"sourceSampleRate\":%(asr)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
         if (Path.IsPathFullyQualified(_tools.Converter)) { args.Add("--ffmpeg-location"); args.Add(Path.GetDirectoryName(_tools.Converter)!); }
         args.Add("--"); args.Add(job.Url); return args;
     }
@@ -141,7 +141,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             if (line.StartsWith("__META__", StringComparison.Ordinal))
             {
                 using var doc = JsonDocument.Parse(line[8..]); var info = doc.RootElement;
-                Update(job, () => { job.Title = Text(info, "title") ?? "Música do YouTube"; job.Channel = Text(info, "channel") ?? "YouTube"; job.Duration = Number(info, "duration"); var thumbnail = Text(info, "thumbnail"); if (Uri.TryCreate(thumbnail, UriKind.Absolute, out var image) && image.Scheme == "https" && image.Host is "i.ytimg.com" or "img.youtube.com") job.Thumbnail = thumbnail; job.RefreshMetadata(); });
+                Update(job, () => { job.SourceCodec = Text(info, "sourceCodec"); job.SourceBitrate = Number(info, "sourceBitrate"); job.SourceSampleRate = Number(info, "sourceSampleRate"); job.Title = Text(info, "title") ?? "Música do YouTube"; job.Channel = Text(info, "channel") ?? "YouTube"; job.Duration = Number(info, "duration"); var thumbnail = Text(info, "thumbnail"); if (Uri.TryCreate(thumbnail, UriKind.Absolute, out var image) && image.Scheme == "https" && image.Host is "i.ytimg.com" or "img.youtube.com") job.Thumbnail = thumbnail; job.RefreshMetadata(); });
             }
             else if (line.StartsWith("__PROGRESS__", StringComparison.Ordinal))
             {

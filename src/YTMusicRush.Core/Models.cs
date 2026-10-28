@@ -21,8 +21,9 @@ public enum JobStatus { Queued, Preparing, Downloading, Converting, Paused, Comp
 public sealed class AppSettings
 {
     public int Quality { get; set; } = 192;
+    public bool BestQuality { get; set; } = true;
     public string Destination { get; set; } = DefaultDestination;
-    public bool AutoPaste { get; set; }
+    public bool AutoPaste { get; set; } = true;
     public bool Notifications { get; set; } = true;
     public bool History { get; set; } = true;
     public string Theme { get; set; } = "dark";
@@ -56,6 +57,10 @@ public sealed class DownloadJob : ObservableObject
     private double _eta;
     public double Eta { get => _eta; set { if (Set(ref _eta, value)) Raise(nameof(TransferText)); } }
     public int Quality { get; set; } = 192;
+    public bool BestQuality { get; set; }
+    public string? SourceCodec { get; set; }
+    public double SourceBitrate { get; set; }
+    public double SourceSampleRate { get; set; }
     public string Destination { get; set; } = "";
     public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public string? FilePath { get; set; }
@@ -69,7 +74,9 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public bool IsCompleted => Status == JobStatus.Completed;
     [JsonIgnore] public bool HasError => Status == JobStatus.Error && !string.IsNullOrEmpty(Error);
     [JsonIgnore] public string ProgressText => $"{Math.Round(Progress)}%";
-    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {Quality} kbps{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
+    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {(BestQuality ? "VBR · melhor disponível" : $"{Quality} kbps")}{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
+    [JsonIgnore] public bool HasSourceAudio => !string.IsNullOrWhiteSpace(SourceCodec) && SourceCodec != "none";
+    [JsonIgnore] public string SourceAudioText => !HasSourceAudio ? "" : $"Fonte: {(SourceCodec == "opus" ? "Opus" : SourceCodec!.StartsWith("mp4a", StringComparison.Ordinal) ? "AAC" : SourceCodec)}{(SourceBitrate > 0 ? $" · ≈ {SourceBitrate:F1} kbps" : "")}{(SourceSampleRate > 0 ? $" · {SourceSampleRate / 1000:0.#} kHz" : "")}";
     private static string FormatDuration(double seconds)
     {
         var duration = TimeSpan.FromSeconds(seconds);
@@ -78,13 +85,14 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); }
-    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error };
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); }
+    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error };
     public void Apply(DownloadJob source)
     {
         Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
         Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
         Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
+        BestQuality = source.BestQuality; SourceCodec = source.SourceCodec; SourceBitrate = source.SourceBitrate; SourceSampleRate = source.SourceSampleRate;
         RefreshMetadata();
     }
 }

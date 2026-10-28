@@ -27,7 +27,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
     private static Task<int> RunNativeHostAsync(string origin) => BrowserNativeHost.RunAsync(origin, Console.OpenStandardInput(), Console.OpenStandardOutput(), async (request, token) =>
     {
-        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.2.1", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
+        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.3.0", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
         return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory }), token: token);
     });
 }

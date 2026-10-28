@@ -38,7 +38,7 @@ public sealed class QueueTests
         var runner = new CallbackRunner((executable, arguments, line) =>
         {
             if (executable == "ffprobe") return new(0, "{\"streams\":[{\"codec_name\":\"mp3\"}]}", "");
-            line?.Invoke("__META__{\"title\":\"Faixa\",\"channel\":\"Canal\",\"duration\":null,\"thumbnail\":\"https://evil.example/a.png\"}");
+            line?.Invoke("__META__{\"title\":\"Faixa\",\"channel\":\"Canal\",\"duration\":null,\"thumbnail\":\"https://evil.example/a.png\",\"sourceCodec\":\"opus\",\"sourceBitrate\":136.4,\"sourceSampleRate\":48000}");
             line?.Invoke("__PROGRESS__{\"downloaded\":500,\"total\":1000,\"speed\":null,\"eta\":null,\"status\":\"downloading\"}");
             line?.Invoke("__CONVERT__"); line?.Invoke("__FILE__" + System.Text.Json.JsonSerializer.Serialize(mp3));
             Assert.Contains("--ignore-config", arguments); Assert.Equal(Urls[0].Replace("youtu.be/", "www.youtube.com/watch?v="), arguments[^1]);
@@ -47,6 +47,8 @@ public sealed class QueueTests
         await using var queue = new DownloadQueue(Tools, new() { Destination = temp.Path }, runner: runner);
         await queue.EnqueueAsync(Urls[0], token: TestContext.Current.CancellationToken); await Until(() => queue.Snapshot[0].Status == JobStatus.Completed);
         Assert.Equal(100, queue.Snapshot[0].Progress); Assert.Null(queue.Snapshot[0].Thumbnail);
+        Assert.True(queue.Snapshot[0].BestQuality);
+        Assert.Equal("opus", queue.Snapshot[0].SourceCodec); Assert.Equal(136.4, queue.Snapshot[0].SourceBitrate); Assert.Equal(48000, queue.Snapshot[0].SourceSampleRate);
     }
     [Fact]
     public async Task SuccessWithoutOutputIsAnError()
