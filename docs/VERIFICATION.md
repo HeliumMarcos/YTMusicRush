@@ -13,6 +13,10 @@ Windows x64, 28 de outubro de 2026.
 - Seis testes Node e teste Chromium aprovados. Mensagens de conexão distinguem host ausente, acesso recusado, falha de início e erro de comunicação; navegação lateral, posição, cinema e tela cheia continuam cobertos.
 - UI renderizada com ferramentas locais reais e consulta da versão disponível. `docs/screenshots/ferramentas.png` mostra versões instalada/disponível; menu do item e ação de recuperação testados em Avalonia.
 - O instalador passa a criar atalhos apenas quando ausentes. A verificação do Shell mostrou que o atalho atual já oferecia **Fixar em Iniciar**, portanto não havia uma fixação ativa para observar nesse momento. Não alteramos a configuração de fixações do Windows; a preservação do arquivo/metadados é conferida na atualização local.
+- O [GitHub Actions aprovou o commit distribuído](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40789756323), `0976b415f1f7482495f9aaeac72d112dd7b81cfc`. A publicação self-contained concluiu um download real com o motor novo e o ffprobe identificou MP3 VBR a 48 kHz.
+- Atualização local 1.3.0 → 1.3.1 concluída por `/S`. Versão, doze arquivos do app/ferramentas/extensão e perfil conferidos por hash. Os três atalhos existentes mantiveram SHA-256, criação e última modificação; o AppID retornado por `Get-StartApps` permaneceu igual. Resultado em `work/installed-1.3.1-verification.json`.
+- Um Chromium com perfil temporário carregou a extensão instalada e confirmou o host 1.3.1 e o diagnóstico `CONNECTED`. O perfil pessoal do Chrome permaneceu fora do teste.
+- Instalador, ZIP e checksums publicados na [release privada v1.3.1](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.1), com tamanho e SHA-256 comparados aos três digests do GitHub. Instalador: `77c257ed80f9219cd76cece5ae9f3c59e502a62c5c308c9cc4b43ed1855b766b`.
 
 ## Atualização 1.3.0 — qualidade automática e download ao colar
 
