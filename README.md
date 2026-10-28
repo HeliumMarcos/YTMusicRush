@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.0.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.0.1-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 

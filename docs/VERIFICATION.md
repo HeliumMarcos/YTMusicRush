@@ -1,12 +1,21 @@
-# Verificação — YTMusicRush 1.0.0
+# Verificação — YTMusicRush
 
 Windows x64, 28 de outubro de 2026.
+
+## Atualização 1.0.1
+
+- 35 testes aprovados em Release, sem falhas ou testes ignorados.
+- A tela principal e o painel de configurações foram renderizados com Skia e Avalonia Headless. A captura de `docs/screenshots/inicio.png` foi inspecionada após a alteração.
+- Conferidos o cabeçalho com as duas frases abaixo do nome, a remoção do título grande e do disco e o reposicionamento do campo de download.
+- A faixa de avisos permanece acima do cartão de download, com “Feito para ouvir de novo” à direita, conforme o esboço.
+
+## Validação inicial 1.0.0
 
 ## Testes e build
 
 - .NET SDK 10.0.403 e publicação self-contained para `win-x64`.
 - 35 testes aprovados: links válidos e inválidos, playlists, limites de concorrência, avanço da fila, pausa/retomada, deduplicação, reordenação, recuperação limitada de falha de URL, validação do MP3, persistência, migração e interface.
-- Testes de UI usam Avalonia Headless com Skia: a interface é efetivamente renderizada, incluindo janela, desenho vetorial, painel lateral e controles. Capturas em `docs/screenshots/` foram inspecionadas.
+- Testes de UI usam Avalonia Headless com Skia: a interface é efetivamente renderizada, incluindo janela, painel lateral e controles. Capturas em `docs/screenshots/` são atualizadas quando a interface muda.
 - O executável distribuído foi executado em `--verify-download` com um vídeo público curto. yt-dlp transferiu o áudio, FFmpeg converteu e ffprobe identificou MP3 antes da conclusão. O teste foi isolado da coleção do usuário.
 - Os quatro executáveis de áudio são conferidos contra SHA-256 fixado antes de entrar no pacote.
 - O repositório remoto foi criado com `isPrivate: true` e `visibility: PRIVATE`.

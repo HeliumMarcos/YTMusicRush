@@ -25,9 +25,9 @@ try {
         & $compiler /V2 /INPUTCHARSET UTF8 ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
         $releasePath = Join-Path $projectRoot 'artifacts\release'
-        $installerFile = Join-Path $releasePath 'YTMusicRush-1.0.0-win-x64-Setup.exe'
+        $installerFile = Join-Path $releasePath 'YTMusicRush-1.0.1-win-x64-Setup.exe'
         $hash = (Get-FileHash -LiteralPath $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.0.0-win-x64-Setup.exe' + [Environment]::NewLine))
+        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.0.1-win-x64-Setup.exe' + [Environment]::NewLine))
         Write-Output "Instalador: $installerFile"
     }
 } finally { Pop-Location }
