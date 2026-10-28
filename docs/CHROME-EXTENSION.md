@@ -1,0 +1,43 @@
+# Extensão do Chrome — YTMusicRush
+
+A extensão coloca um botão **Baixar MP3** abaixo do vídeo no YouTube. O clique envia somente o vídeo atual para a fila do aplicativo instalado, usando a pasta e a qualidade salvas no YTMusicRush. Links de playlists preservam apenas o vídeo em reprodução.
+
+## Ativar
+
+1. Instale o YTMusicRush 1.1.0 ou mais recente.
+2. No aplicativo, abra **Configurações → Extensão do Chrome → Abrir pasta da extensão**.
+3. No Chrome, digite `chrome://extensions`, ative **Modo do desenvolvedor** e clique em **Carregar sem compactação**.
+4. Selecione a pasta `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension` e recarregue o YouTube.
+
+O instalador registra a comunicação local com o Chrome. A extensão acompanha o app e também está disponível como ZIP na release. Para o uso diário, prefira a pasta do aplicativo, que é atualizada pelo instalador. Após uma atualização, clique em Recarregar na página de extensões e recarregue a página do YouTube.
+
+A instalação local segue o [procedimento oficial do Chrome para extensões sem compactação](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked). Esta entrega não está publicada na Chrome Web Store e não ativa uma extensão silenciosamente no seu perfil.
+
+## Como funciona
+
+Manifest V3, botão isolado em Shadow DOM, observador de mudanças e navegação interna do YouTube. O service worker valida a origem, o quadro principal e se o link corresponde ao vídeo da aba antes de chamar Native Messaging.
+
+O host nativo é o próprio `YTMusicRush.exe`, em um modo sem janela reconhecido pela origem da extensão. Ele valida a origem e o formato da mensagem, abre o app quando necessário e envia o pedido por um named pipe restrito ao usuário atual. O app confirma a entrada na fila antes de a extensão mostrar sucesso. Pedidos repetidos com o mesmo identificador são reconhecidos. Não há servidor HTTP local, cookies, leitura de conta ou serviço remoto do YTMusicRush.
+
+- Host: `com.ytmusicrush.bridge`.
+- ID fixo da extensão: `fdjdjedbnfebocdbjfkpildhcmcobmjc`.
+- Registro: `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge`.
+- O instalador e o desinstalador gerenciam somente esse registro do projeto.
+- O ID é derivado da chave pública em `manifest.json`. Uma eventual publicação na loja exige alinhar essa chave/ID ao cadastro da Chrome Web Store e gerar nova distribuição do app.
+
+Referências: [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), [chave e ID da extensão](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+
+![Botão na página real do YouTube](screenshots/chrome-youtube.png)
+
+## Testar
+
+```powershell
+node --test extensions/tests/messages.test.mjs
+npm ci --prefix extensions
+./extensions/node_modules/.bin/playwright install chromium --no-shell
+node extensions/tests/browser-check.mjs
+```
+
+O teste de navegador usa um perfil isolado do Chromium e uma página de teste com a estrutura do YouTube. Confere o botão, bloqueio de clique sintético, navegação interna, reinserção do player e remoção em páginas sem vídeo. Não modifica o perfil pessoal do Chrome. `YTMUSICRUSH_CHECK_LIVE=1` também confere o botão em um vídeo público na página real do YouTube, sem iniciar playback de mídia.
+
+Para conferir um download real pela extensão, inicie o executável publicado com `--verify-browser-bridge --output <pasta-absoluta>` em um ambiente de teste, registre o manifesto do host no navegador de teste e execute o teste com `YTMUSICRUSH_CHECK_DOWNLOAD=1`. Esse modo não usa o histórico normal do aplicativo e encerra após verificar o MP3 com ffprobe.

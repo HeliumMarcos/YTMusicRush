@@ -2,7 +2,17 @@
 
 Windows x64, 28 de outubro de 2026.
 
-## Atualização 1.0.1
+## Atualização 1.1.0 — extensão do Chrome
+
+- 50 testes .NET aprovados em Release e 4 testes Node de mensagens, permissões e identidade da extensão.
+- Extensão Manifest V3 carregada no Chromium com um perfil isolado, sem usar o perfil pessoal do Chrome.
+- Conferidos botão abaixo do player, rejeição de clique sintético, troca de vídeo por navegação interna, reinserção após a troca do DOM e remoção em páginas sem vídeo.
+- Botão conferido na página real de um vídeo público do YouTube. A captura `docs/screenshots/chrome-youtube.png` foi inspecionada; contraste ajustado para tema claro e escuro.
+- Clique real na extensão → service worker → Native Messaging → executável publicado → pipe local → fila real → MP3 concluído em 192 kbps, validado por ffprobe. O teste usou `--verify-browser-bridge` e uma pasta isolada em `work/`, sem modificar o histórico normal.
+- A conexão do host também foi testada por stdin/stdout binário com framing e resposta UTF-8. Os registros usados pelo navegador de teste foram restaurados após a verificação.
+- Os testes de named pipe verificam a espera pela abertura do app, confirmação, repetição de pedidos e rejeição de identificador reaproveitado para outro vídeo.
+
+## Ajuste da tela principal (incluído em 1.1.0)
 
 - 35 testes aprovados em Release, sem falhas ou testes ignorados.
 - A tela principal e o painel de configurações foram renderizados com Skia e Avalonia Headless. A captura de `docs/screenshots/inicio.png` foi inspecionada após a alteração.

@@ -129,6 +129,20 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (parsed.IsPlaylist) { Playlist = parsed; return; }
         await EnqueueAsync(parsed, false);
     }
+    public async Task<BrowserReply> ReceiveBrowserDownloadAsync(string url, CancellationToken token = default)
+    {
+        var video = YouTubeLink.Parse(url)?.VideoUrl;
+        if (video is null) return new(false, "Abra um vídeo do YouTube para baixar MP3.");
+        if (_disposed || !IsReady || _queue is null) return new(false, "O aplicativo ainda não está pronto. Aguarde e tente novamente.");
+        try
+        {
+            var count = await _queue.EnqueueAsync(video, token: token);
+            Filter = "all"; SyncJobs(); await SaveAsync();
+            var message = count > 0 ? "Música adicionada à fila do YTMusicRush." : "Essa música já está na fila ou a fila está cheia.";
+            ShowToast(message); return new(true, message);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException) { return new(false, "Não foi possível confirmar o pedido. Confira a fila do aplicativo."); }
+    }
     private async Task EnqueueAsync(YouTubeLink parsed, bool playlist)
     {
         if (_queue is null || IsAdding) return;

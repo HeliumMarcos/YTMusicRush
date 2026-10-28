@@ -10,7 +10,10 @@ internal static class Program
     public static int Main(string[] args)
     {
         Arguments = args;
+        if (args.FirstOrDefault()?.StartsWith("chrome-extension://", StringComparison.Ordinal) == true)
+            return RunNativeHostAsync(args[0]).GetAwaiter().GetResult();
         if (args.Contains("--verify-download")) return Verification.RunAsync(args).GetAwaiter().GetResult();
+        if (args.Contains("--verify-browser-bridge")) return Verification.RunBrowserBridgeAsync(args).GetAwaiter().GetResult();
         using var mutex = new Mutex(true, OperatingSystem.IsWindows() ? "Local\\YTMusicRush.Desktop" : "YTMusicRush.Desktop", out var created);
         if (!created) return 0;
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); return 0; }
@@ -22,10 +25,35 @@ internal static class Program
         }
     }
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+    private static Task<int> RunNativeHostAsync(string origin) => BrowserNativeHost.RunAsync(origin, Console.OpenStandardInput(), Console.OpenStandardOutput(), async (request, token) =>
+    {
+        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.1.0", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
+        return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory }), token: token);
+    });
 }
 
 internal static class Verification
 {
+    internal static async Task<int> RunBrowserBridgeAsync(string[] args)
+    {
+        var outputIndex = Array.IndexOf(args, "--output");
+        if (outputIndex < 0 || outputIndex + 1 >= args.Length || !Path.IsPathFullyQualified(args[outputIndex + 1])) return 2;
+        var destination = args[outputIndex + 1];
+        await using var queue = new DownloadQueue(ToolPaths.Locate(Path.Combine(AppContext.BaseDirectory, "tools")), new AppSettings { Destination = destination, Notifications = false });
+        await using var server = new BrowserBridgeServer(async (request, token) =>
+        {
+            if (request.Action == "ping") return new(true, "YTMusicRush conectado.");
+            var count = await queue.EnqueueAsync(request.Url!, token: token);
+            return new(true, count > 0 ? "Música adicionada à fila do YTMusicRush." : "Essa música já está na fila.");
+        });
+        server.Start(); Directory.CreateDirectory(destination); await File.WriteAllTextAsync(Path.Combine(destination, "bridge-ready.txt"), BrowserIntegration.PipeName);
+        var deadline = DateTime.UtcNow.AddMinutes(3);
+        while (queue.Snapshot.Count == 0 || queue.Snapshot.Any(job => job.IsActive))
+        { if (DateTime.UtcNow > deadline) return 4; await Task.Delay(250); }
+        var jobs = queue.Snapshot;
+        await File.WriteAllTextAsync(Path.Combine(destination, "verification.json"), System.Text.Json.JsonSerializer.Serialize(jobs, LibraryStore.JsonOptions));
+        return jobs.Count == 1 && jobs[0].IsCompleted ? 0 : 1;
+    }
     internal static async Task<int> RunAsync(string[] args)
     {
         var index = Array.IndexOf(args, "--verify-download");

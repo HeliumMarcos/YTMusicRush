@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private Point _gripPoint;
     private string? _gripId;
     private WindowNotificationManager? _notifications;
+    private BrowserBridgeServer? _browserBridge;
     private TextBox UrlInput => this.FindControl<TextBox>("UrlBox")!;
     private Border DragLayer => this.FindControl<Border>("DragOverlay")!;
     public MainWindow() : this(new MainViewModel(), true) { }
@@ -43,7 +44,16 @@ public partial class MainWindow : Window
             var customData = Argument("--data-dir");
             var data = customData ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "YTMusicRush");
             var legacy = customData is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ytmusic-downloader") : Argument("--import-legacy-from");
-            try { await _vm.InitializeAsync(AppPaths.ToolsDirectory, data, legacy); }
+            try
+            {
+                await _vm.InitializeAsync(AppPaths.ToolsDirectory, data, legacy);
+                // Isolated UI test profiles never receive the user's browser requests.
+                if (customData is null)
+                {
+                    _browserBridge = new BrowserBridgeServer(async (request, token) => await Dispatcher.UIThread.InvokeAsync(() => ReceiveBrowserRequestAsync(request, token)));
+                    _browserBridge.Start();
+                }
+            }
             catch (Exception ex) { _vm.ShowToast("Não foi possível abrir as preferências. " + ex.Message, true); }
         };
     }
@@ -57,7 +67,7 @@ public partial class MainWindow : Window
         if (_canClose) return;
         args.Cancel = true;
         if (_closing) return; _closing = true;
-        try { await _vm.DisposeAsync(); }
+        try { if (_browserBridge is not null) await _browserBridge.DisposeAsync(); await _vm.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
         finally { _canClose = true; Close(); }
     }
@@ -82,6 +92,20 @@ public partial class MainWindow : Window
     }
     private void OnFocusInput(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { UrlInput.Focus(); UrlInput.BringIntoView(); }
     private void OnCloseBackdrop(object? sender, PointerPressedEventArgs args) => _vm.IsSettingsOpen = false;
+    private async Task<BrowserReply> ReceiveBrowserRequestAsync(BrowserRequest request, CancellationToken token)
+    {
+        if (_closing) return new(false, "O aplicativo está fechando. Abra-o novamente.");
+        if (request.Action == "ping") return new(true, "YTMusicRush conectado.");
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        return await _vm.ReceiveBrowserDownloadAsync(request.Url!, token);
+    }
+    private void OnOpenChromeExtension(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "ChromeExtension");
+        try { if (Directory.Exists(directory)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(directory) { UseShellExecute = true }); else _vm.ShowToast("Instale a versão atual do YTMusicRush para incluir a extensão.", true); }
+        catch { _vm.ShowToast("Não foi possível abrir a pasta da extensão.", true); }
+    }
     private async void OnChooseFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
     {
         try

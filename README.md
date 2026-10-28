@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.0.1-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.1.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -21,6 +21,12 @@ Cole um link e clique em **Baixar MP3** ou pressione Enter. Você também pode a
 - Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
 - Temas escuro e claro, feedback visual e notificações de conclusão.
 - Importação automática das preferências e do histórico da versão Electron anterior, sem mover seus MP3s.
+
+## Botão Baixar MP3 no Chrome
+
+O instalador inclui a extensão. Abra **Configurações → Extensão do Chrome → Abrir pasta da extensão** no app. No Chrome, digite `chrome://extensions`, ative o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta aberta pelo aplicativo. Recarregue o YouTube: o botão **Baixar MP3** aparece abaixo do vídeo e envia a música para a fila.
+
+A extensão é distribuída localmente, fora da Chrome Web Store. O clique usa as preferências salvas no aplicativo. Veja [instruções e funcionamento](docs/CHROME-EXTENSION.md).
 
 ## Por que C#/.NET?
 
