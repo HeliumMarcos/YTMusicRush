@@ -9,6 +9,10 @@ Windows x64, 28 de outubro de 2026.
 - Download real do vídeo `MgY01n03QLU` concluído em pasta de diagnóstico isolada: fonte Opus 136,351 kbps / 48 kHz / estéreo; resultado MP3 VBR com bitrate médio de áudio medido pelo ffprobe de 270,877 kbps / 48 kHz / estéreo. Esse valor é medido para esse arquivo, não uma equivalência fixa entre codecs.
 - Configurações renderizadas em Skia: **Melhor disponível → MP3** selecionado e **Colou, baixou** ligado. Um valor explícito `false` para download ao colar continua sendo persistido; perfis novos e restauração dos padrões ativam a opção.
 - Teste Chromium aprovado para posicionamento, modo cinema, tela cheia, navegação no mesmo documento e envio do vídeo atual ao transporte nativo simulado. Cinco testes Node aprovados.
+- O [GitHub Actions aprovou os testes do commit distribuído](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40786880964). A publicação self-contained traz a versão `1.3.0+b2efccc0281ac1acecc2997de0457c725d1f2270` e também concluiu o download real com as mesmas características de fonte/MP3.
+- A instalação local 1.2.0 → 1.3.0 foi concluída por `/S`, após fechamento normal do app em repouso. Antes dela, somente `autoPaste` foi ativado no perfil local a pedido do proprietário, com backup em `work/`; nenhuma outra preferência ou registro foi alterado. O instalador preservou integralmente esse perfil, conferido por SHA-256.
+- Executáveis, ferramentas e arquivos da extensão instalados correspondem aos hashes da publicação. Um Chromium com perfil temporário carregou a extensão instalada e confirmou conexão com o host 1.3.0, sem modificar o perfil pessoal do Chrome.
+- Instalador, ZIP e checksums publicados na [release privada v1.3.0](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.0). Os três assets tiveram tamanho e SHA-256 comparados aos digests do GitHub; instalador: `3d978757f22a247d7c2c595193bbe390537505c45a84b74fa7760aa671cb0043`.
 
 ## Extensão incluída em 1.3.0 — posição e navegação lateral no YouTube
 
