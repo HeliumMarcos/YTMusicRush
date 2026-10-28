@@ -12,6 +12,11 @@ Windows x64, 28 de outubro de 2026.
 - Ícones PNG/ICO derivados do SVG do projeto; moldura escura e azul da referência, símbolo interno de música e download. App e extensão usam a mesma identidade.
 - Teste de navegador repetido com a extensão azul, incluindo inserção do botão na página pública real do YouTube e navegação interna em ambiente isolado.
 - Etapas futuras, critérios de aceite e limites da migração estão em `docs/ROADMAP.md`.
+- O [GitHub Actions aprovou os testes do commit distribuído](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40781904759).
+- Após uma interrupção de energia durante a compactação, o instalador incompleto foi substituído por uma nova compilação concluída. Somente o pacote final, com checksum gerado, foi enviado à release.
+- Atualização local 1.1.0 → 1.2.0 executada com `/S`: versão e hashes dos executáveis/arquivos da extensão conferidos; o hash do perfil do usuário permaneceu igual ao anterior à instalação.
+- A extensão carregada da pasta instalada confirmou conexão com o host 1.2.0 em perfil isolado do Chromium. O perfil pessoal do Chrome não foi modificado.
+- Instalador, extensão e checksums publicados na [release privada v1.2.0](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.2.0), com os três hashes comparados aos digests do GitHub.
 
 ## Atualização 1.1.0 — extensão do Chrome
 
