@@ -1,0 +1,77 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Xunit;
+using YTMusicRush.App;
+
+[assembly: AvaloniaTestApplication(typeof(YTMusicRush.Tests.TestAppBuilder))]
+
+namespace YTMusicRush.Tests;
+
+public static class TestAppBuilder
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<YTMusicRush.App.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont();
+}
+
+public sealed class UiTests
+{
+    [AvaloniaFact]
+    public void WindowRendersNewBrandAndEmptyQueue()
+    {
+        var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show();
+        Assert.Equal("YTMusicRush", window.Title);
+        Assert.NotNull(window.FindControl<TextBox>("UrlBox"));
+        Assert.False(window.FindControl<Button>("DownloadButton")!.IsEffectivelyEnabled);
+        Assert.True(vm.IsEmpty); Assert.Equal("Dê play na sua coleção.", vm.EmptyTitle);
+        window.Close();
+    }
+    [AvaloniaFact]
+    public void DrawerEditsDraftWithoutChangingSavedSettings()
+    {
+        var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show();
+        vm.OpenSettingsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.IsSettingsOpen); Assert.True(window.FindControl<Border>("SettingsPanel")!.IsEffectivelyVisible);
+        vm.Is320 = true; Assert.Equal(320, vm.DraftQuality); Assert.Equal(192, vm.Settings.Quality);
+        vm.CloseSettingsCommand.Execute(null); Assert.False(vm.IsSettingsOpen);
+        vm.OpenSettingsCommand.Execute(null); Assert.Equal(192, vm.DraftQuality);
+        window.Close();
+    }
+    [AvaloniaFact]
+    public async Task PreferencesPersistAndThemeChanges()
+    {
+        using var temp = new TempDirectory(); var vm = new MainViewModel();
+        await vm.InitializeAsync(Path.Combine(temp.Path, "missing-tools"), Path.Combine(temp.Path, "profile"), null);
+        vm.OpenSettings(); vm.Is256 = true; vm.DraftAutoPaste = true; vm.DraftLight = true; vm.DraftDestination = temp.Path;
+        await vm.SaveSettingsAsync();
+        Assert.Equal(256, vm.Settings.Quality); Assert.True(vm.Settings.AutoPaste); Assert.Equal("light", vm.Settings.Theme);
+        Assert.False(vm.IsSettingsOpen);
+        await vm.DisposeAsync();
+        var reopened = await new YTMusicRush.Core.LibraryStore(Path.Combine(temp.Path, "profile")).LoadAsync();
+        Assert.Equal(256, reopened.Settings.Quality); Assert.Equal(temp.Path, reopened.Settings.Destination);
+    }
+    [AvaloniaFact]
+    public void FilterChangesEmptyMessagesAndRadioState()
+    {
+        var vm = new MainViewModel(); vm.CompletedCommand.Execute(null);
+        Assert.True(vm.CompletedFilter); Assert.Equal("Suas músicas vão aparecer aqui.", vm.EmptyTitle);
+        vm.OpenSettings(); vm.Is128 = true; Assert.True(vm.Is128); Assert.False(vm.Is192);
+        vm.RestoreCommand.Execute(null); Assert.True(vm.Is192); Assert.True(vm.DraftDark);
+    }
+
+    [AvaloniaFact]
+    public void RenderWindowAndDrawerWithoutLayoutOverflow()
+    {
+        var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show();
+        var directory = Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR");
+        Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var frame = window.CaptureRenderedFrame(); Assert.NotNull(frame); Assert.True(frame.PixelSize.Width >= 880);
+        if (directory is not null) { Directory.CreateDirectory(directory); frame.Save(Path.Combine(directory, "inicio.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
+        vm.OpenSettings(); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var drawer = window.CaptureRenderedFrame(); Assert.NotNull(drawer);
+        if (directory is not null) drawer.Save(Path.Combine(directory, "configuracoes.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        Assert.True(window.FindControl<Border>("SettingsPanel")!.Bounds.Width <= window.ClientSize.Width);
+        window.Close();
+    }
+}

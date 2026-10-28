@@ -1,0 +1,21 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.403'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - shell: pwsh
+        run: ./scripts/build.ps1 -Installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: YTMusicRush-Windows-Installer
+          path: artifacts/release/*

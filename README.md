@@ -1,0 +1,60 @@
+# YTMusicRush
+
+Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .NET 10, com Avalonia 12**. Interface em português, tema escuro por padrão e ferramentas de áudio incluídas no instalador Windows.
+
+![YTMusicRush](docs/screenshots/inicio.png)
+
+## Instalar
+
+Baixe `YTMusicRush-1.0.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+
+O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
+
+## Usar
+
+Cole um link e clique em **Baixar MP3** ou pressione Enter. Você também pode arrastar o link para a janela. Em playlists, escolha a playlist inteira ou apenas a música do link.
+
+- Duas transferências simultâneas, com pausa, retomada, cancelamento e nova tentativa.
+- Vídeos, Shorts, links curtos, mobile, YouTube Music e playlists de até 100 itens.
+- Qualidades de 128, 192, 256 e 320 kbps; 192 é o padrão. A fonte original limita a qualidade percebida.
+- Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
+- Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
+- Temas escuro e claro, feedback visual e notificações de conclusão.
+- Importação automática das preferências e do histórico da versão Electron anterior, sem mover seus MP3s.
+
+## Por que C#/.NET?
+
+O app coordena rede, processos e arquivos; o processamento de áudio já fica no FFmpeg. C#/.NET simplifica essa coordenação e os testes. Avalonia mantém uma base para outros sistemas sem usar um navegador embutido. Não é necessário criar uma camada própria C++. A análise completa está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Compilar e testar
+
+Requer Windows x64, PowerShell 7 e .NET SDK 10.0.403 (ou feature band compatível, conforme `global.json`).
+
+```powershell
+dotnet restore YTMusicRush.slnx --locked-mode
+dotnet test YTMusicRush.slnx -c Release
+./scripts/restore-tools.ps1
+dotnet run --project src/YTMusicRush.App
+```
+
+Para gerar uma distribuição com runtime e ferramentas incluídas:
+
+```powershell
+./scripts/build.ps1 -Installer
+```
+
+Saídas: `artifacts/publish/win-x64/YTMusicRush.exe`, instalador em `artifacts/release/` e `SHA256SUMS.txt`. O compilador NSIS é extraído localmente em `work/tools/` quando necessário; não é instalado no sistema. O script valida checksums antes de usar ferramentas baixadas.
+
+Uma verificação de download real pode ser executada sem alterar o histórico normal:
+
+```powershell
+./artifacts/publish/win-x64/YTMusicRush.exe --verify-download "https://www.youtube.com/watch?v=jNQXAC9IVRw" --output "C:\Temp\YTMusicRush-Test"
+```
+
+Os workflows do GitHub verificam a solução e permitem gerar o instalador como artifact. A release publicada contém o instalador e o checksum. Não há credenciais ou ferramentas binárias no repositório.
+
+## Dados e licenças
+
+Preferências e histórico ficam em `%APPDATA%/YTMusicRush/`. MP3s ficam no destino escolhido. Desinstalar o programa preserva ambos. O app não lê cookies nem acessa contas de navegador. Salve conteúdos que você tenha autorização para baixar.
+
+O código do projeto usa licença MIT. Ferramentas e bibliotecas mantêm suas próprias licenças, incluídas em `licenses/` na distribuição. Veja [licenças e fontes](licenses/THIRD-PARTY.md). Windows x64 é a distribuição validada; os demais sistemas dependem de builds e ferramentas específicos.

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>YTMusicRush</AssemblyName>
+    <RootNamespace>YTMusicRush.App</RootNamespace>
+    <ApplicationIcon>../../assets/icon.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../YTMusicRush.Core/YTMusicRush.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.4" />
+    <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="../../assets/icon.png" Link="Assets/icon.png" />
+    <AvaloniaResource Include="../../assets/icon.ico" Link="Assets/icon.ico" />
+  </ItemGroup>
+</Project>

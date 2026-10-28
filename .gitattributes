@@ -1,0 +1,10 @@
+* text=auto
+*.cs text eol=lf
+*.axaml text eol=lf
+*.csproj text eol=lf
+*.props text eol=lf
+*.ps1 text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+# Third-party license notices are preserved verbatim from their distributions.
+licenses/*.txt -whitespace

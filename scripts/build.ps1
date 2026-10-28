@@ -1,0 +1,33 @@
+param([string]$Configuration = 'Release', [string]$Runtime = 'win-x64', [switch]$Installer, [switch]$SkipTests, [string]$Dotnet)
+$ErrorActionPreference = 'Stop'
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (-not $Dotnet) { $localSdk = Join-Path $projectRoot 'work\tools\dotnet\dotnet.exe'; $Dotnet = if (Test-Path -LiteralPath $localSdk) { $localSdk } else { 'dotnet' } }
+Push-Location $projectRoot
+try {
+    if (-not $SkipTests) { & $Dotnet test YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
+    $publishPath = Join-Path $projectRoot ('artifacts\publish\' + $Runtime)
+    & $Dotnet publish src/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do aplicativo.' }
+    if ($Runtime -eq 'win-x64') {
+        & (Join-Path $PSScriptRoot 'restore-tools.ps1') -BuildCompiler:$Installer
+        $destinationTools = Join-Path $publishPath 'tools'
+        New-Item -ItemType Directory -Path $destinationTools -Force | Out-Null
+        foreach ($name in @('yt-dlp.exe','ffmpeg.exe','ffprobe.exe','node.exe')) { Copy-Item -LiteralPath (Join-Path $projectRoot ('bin\' + $name)) -Destination (Join-Path $destinationTools $name) -Force }
+    }
+    $licensePath = Join-Path $publishPath 'licenses'; New-Item -ItemType Directory -Path $licensePath -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'LICENSE') -Destination (Join-Path $licensePath 'YTMusicRush-LICENSE.txt') -Force
+    Copy-Item -Path (Join-Path $projectRoot 'licenses\*') -Destination $licensePath -Force
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'tools\manifest.json') -Destination (Join-Path $licensePath 'tools-manifest.json') -Force
+    if ($Installer) {
+        if ($Runtime -ne 'win-x64') { throw 'O instalador desta entrega é Windows x64.' }
+        $compiler = Join-Path $projectRoot 'work\tools\nsis\makensis.exe'
+        New-Item -ItemType Directory -Path (Join-Path $projectRoot 'artifacts\release') -Force | Out-Null
+        & $compiler /V2 /INPUTCHARSET UTF8 ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
+        $releasePath = Join-Path $projectRoot 'artifacts\release'
+        $installerFile = Join-Path $releasePath 'YTMusicRush-1.0.0-win-x64-Setup.exe'
+        $hash = (Get-FileHash -LiteralPath $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.0.0-win-x64-Setup.exe' + [Environment]::NewLine))
+        Write-Output "Instalador: $installerFile"
+    }
+} finally { Pop-Location }

@@ -1,0 +1,152 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using YTMusicRush.Core;
+
+namespace YTMusicRush.App;
+
+public partial class MainWindow : Window
+{
+    private readonly MainViewModel _vm;
+    private bool _canClose;
+    private bool _closing;
+    private bool _pasteRequested;
+    private PointerPressedEventArgs? _gripPress;
+    private Point _gripPoint;
+    private string? _gripId;
+    private WindowNotificationManager? _notifications;
+    private TextBox UrlInput => this.FindControl<TextBox>("UrlBox")!;
+    private Border DragLayer => this.FindControl<Border>("DragOverlay")!;
+    public MainWindow() : this(new MainViewModel(), true) { }
+    public MainWindow(MainViewModel viewModel, bool initialize)
+    {
+        InitializeComponent(); _vm = viewModel; DataContext = viewModel;
+        _vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen)) Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); });
+        };
+        _vm.DownloadCompleted += job =>
+        {
+            _notifications?.Show(new Notification("Seu MP3 está pronto ♫", job.Title, NotificationType.Success, TimeSpan.FromSeconds(5)));
+            WindowsNotifications.Show(this, "Seu MP3 está pronto", job.Title);
+        };
+        if (initialize) Opened += async (_, _) =>
+        {
+            _notifications = new(this) { Position = NotificationPosition.BottomRight, MaxItems = 2 };
+            var args = Program.Arguments;
+            string? Argument(string name) { var at = Array.IndexOf(args, name); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; }
+            var customData = Argument("--data-dir");
+            var data = customData ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "YTMusicRush");
+            var legacy = customData is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ytmusic-downloader") : Argument("--import-legacy-from");
+            try { await _vm.InitializeAsync(AppPaths.ToolsDirectory, data, legacy); }
+            catch (Exception ex) { _vm.ShowToast("Não foi possível abrir as preferências. " + ex.Message, true); }
+        };
+    }
+    private void OnTitlePointerPressed(object? sender, PointerPressedEventArgs args) { if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(args); }
+    private void OnMinimize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState.Minimized;
+    private void OnMaximize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void OnClose(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => Close();
+    protected override async void OnClosing(WindowClosingEventArgs args)
+    {
+        base.OnClosing(args);
+        if (_canClose) return;
+        args.Cancel = true;
+        if (_closing) return; _closing = true;
+        try { await _vm.DisposeAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+        finally { _canClose = true; Close(); }
+    }
+    private void OnWindowKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; }
+    }
+    private void OnUrlKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.Key == Key.Enter) { _vm.Run(_vm.SubmitAsync); args.Handled = true; }
+        if (args.Key == Key.V && args.KeyModifiers.HasFlag(KeyModifiers.Control)) _pasteRequested = true;
+    }
+    private void OnUrlTextChanged(object? sender, TextChangedEventArgs args)
+    {
+        if (!_pasteRequested) return; _pasteRequested = false;
+        Dispatcher.UIThread.Post(() => _vm.Run(() => _vm.PasteAsync(UrlInput.Text)));
+    }
+    private async void OnPaste(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        try { var clipboard = GetTopLevel(this)?.Clipboard; if (clipboard is not null) await _vm.PasteAsync(await clipboard.TryGetTextAsync()); UrlInput.Focus(); }
+        catch { _vm.ShowToast("Use Ctrl+V para colar o link no campo.", true); }
+    }
+    private void OnFocusInput(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { UrlInput.Focus(); UrlInput.BringIntoView(); }
+    private void OnCloseBackdrop(object? sender, PointerPressedEventArgs args) => _vm.IsSettingsOpen = false;
+    private async void OnChooseFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Onde suas músicas vão morar?", AllowMultiple = false });
+            if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path) _vm.DraftDestination = path;
+        }
+        catch { _vm.ShowToast("Não foi possível abrir o seletor de pastas.", true); }
+    }
+    private DownloadJob? FindJob(object? sender) => (sender as Control)?.DataContext as DownloadJob;
+    private void OnTrackAction(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (FindJob(sender) is { } job) _vm.Control(job); }
+    private void OnTrackCancel(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (FindJob(sender) is { } job) _vm.Control(job, "cancel"); }
+    private void OnGripKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.KeyModifiers.HasFlag(KeyModifiers.Alt) && args.Key is Key.Up or Key.Down && FindJob(sender) is { } job) { _vm.Move(job, args.Key == Key.Up ? -1 : 1); args.Handled = true; }
+    }
+    private void OnGripPressed(object? sender, PointerPressedEventArgs args)
+    {
+        if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed && FindJob(sender) is { } job) { _gripPress = args; _gripPoint = args.GetPosition(this); _gripId = job.Id; }
+    }
+    private async void OnGripMoved(object? sender, PointerEventArgs args)
+    {
+        var position = args.GetPosition(this);
+        if (_gripPress is null || _gripId is null || !args.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Math.Abs(position.X - _gripPoint.X) + Math.Abs(position.Y - _gripPoint.Y) < 7) return;
+        var press = _gripPress; var id = _gripId; _gripPress = null; _gripId = null;
+        var transfer = new DataTransfer(); transfer.Add(DataTransferItem.CreateText("YTMusicRush:job:" + id));
+        await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
+    }
+    private void OnDragOver(object? sender, DragEventArgs args)
+    {
+        var text = args.DataTransfer.TryGetText();
+        if (text?.StartsWith("YTMusicRush:job:", StringComparison.Ordinal) == true) { args.DragEffects = DragDropEffects.Move; return; }
+        if (_vm.IsSettingsOpen || string.IsNullOrWhiteSpace(text)) { args.DragEffects = DragDropEffects.None; return; }
+        args.DragEffects = DragDropEffects.Copy; DragLayer.IsVisible = true; args.Handled = true;
+    }
+    private void OnDragLeave(object? sender, DragEventArgs args) => DragLayer.IsVisible = false;
+    private void OnDrop(object? sender, DragEventArgs args)
+    {
+        DragLayer.IsVisible = false;
+        if (_vm.IsSettingsOpen) return;
+        var text = args.DataTransfer.TryGetText();
+        if (text is null || text.StartsWith("YTMusicRush:job:", StringComparison.Ordinal)) return;
+        _vm.Url = text.Trim(); _vm.Run(_vm.SubmitAsync); args.Handled = true;
+    }
+    private void OnCardDrop(object? sender, DragEventArgs args)
+    {
+        var text = args.DataTransfer.TryGetText();
+        if (text?.StartsWith("YTMusicRush:job:", StringComparison.Ordinal) == true && (sender as Border)?.Tag is string target) { _vm.Reorder(text[16..], target); args.Handled = true; }
+    }
+}
+
+internal static class AppPaths
+{
+    public static string ToolsDirectory
+    {
+        get
+        {
+            var tools = Path.Combine(AppContext.BaseDirectory, "tools");
+            if (Directory.Exists(tools)) return tools;
+            for (DirectoryInfo? current = new(AppContext.BaseDirectory); current is not null; current = current.Parent)
+            {
+                var candidate = Path.Combine(current.FullName, "bin");
+                if (File.Exists(Path.Combine(candidate, OperatingSystem.IsWindows() ? "yt-dlp.exe" : "yt-dlp"))) return candidate;
+            }
+            return tools;
+        }
+    }
+}

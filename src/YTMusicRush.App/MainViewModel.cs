@@ -1,0 +1,230 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using YTMusicRush.Core;
+
+namespace YTMusicRush.App;
+
+public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
+{
+    public event EventHandler? CanExecuteChanged;
+    public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+    public void Execute(object? parameter) => execute();
+    public void Refresh() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+}
+
+public sealed class MainViewModel : ObservableObject, IAsyncDisposable
+{
+    private LibraryStore? _store;
+    private LibraryState _state = new();
+    private DownloadQueue? _queue;
+    private CancellationTokenSource? _saveDebounce;
+    private CancellationTokenSource? _toastDelay;
+    private bool _disposed;
+    private string _url = "";
+    public string Url { get => _url; set { if (Set(ref _url, value)) { InputError = ""; Playlist = null; DownloadCommand.Refresh(); } } }
+    private string _inputError = "";
+    public string InputError { get => _inputError; set { if (Set(ref _inputError, value)) Raise(nameof(HasInputError)); } }
+    public bool HasInputError => InputError.Length > 0;
+    private bool _isSettingsOpen;
+    public bool IsSettingsOpen { get => _isSettingsOpen; set => Set(ref _isSettingsOpen, value); }
+    private bool _isAdding;
+    public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
+    public string DownloadLabel => IsAdding ? "Preparando…" : "Baixar MP3";
+    private bool _isReady;
+    public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) DownloadCommand.Refresh(); } }
+    private string _healthText = "Preparando suas ferramentas…";
+    public string HealthText { get => _healthText; private set => Set(ref _healthText, value); }
+    public string ToolVersion { get; private set; } = "";
+    public AppSettings Settings => _state.Settings;
+    private AppSettings _draft = new();
+    public string DraftDestination { get => _draft.Destination; set => SetDraftDestination(value); }
+    private void SetDraftDestination(string value) { _draft.Destination = value; Raise(nameof(DraftDestination)); }
+    public int DraftQuality { get => _draft.Quality; set { _draft.Quality = value; Raise(nameof(Is128)); Raise(nameof(Is192)); Raise(nameof(Is256)); Raise(nameof(Is320)); } }
+    public bool Is128 { get => DraftQuality == 128; set { if (value) DraftQuality = 128; } }
+    public bool Is192 { get => DraftQuality == 192; set { if (value) DraftQuality = 192; } }
+    public bool Is256 { get => DraftQuality == 256; set { if (value) DraftQuality = 256; } }
+    public bool Is320 { get => DraftQuality == 320; set { if (value) DraftQuality = 320; } }
+    public bool DraftAutoPaste { get => _draft.AutoPaste; set { _draft.AutoPaste = value; Raise(); } }
+    public bool DraftNotifications { get => _draft.Notifications; set { _draft.Notifications = value; Raise(); } }
+    public bool DraftHistory { get => _draft.History; set { _draft.History = value; Raise(); } }
+    public bool DraftDark { get => _draft.Theme == "dark"; set { if (value) { _draft.Theme = "dark"; Raise(); Raise(nameof(DraftLight)); } } }
+    public bool DraftLight { get => _draft.Theme == "light"; set { if (value) { _draft.Theme = "light"; Raise(); Raise(nameof(DraftDark)); } } }
+    public string QualityLabel => $"{Settings.Quality} kbps";
+    public string DestinationLabel => Path.GetFileName(Settings.Destination.TrimEnd(Path.DirectorySeparatorChar));
+    private string _toast = "";
+    public string Toast { get => _toast; set { if (Set(ref _toast, value)) Raise(nameof(HasToast)); } }
+    public bool HasToast => Toast.Length > 0;
+    public bool ToastIsError { get; private set; }
+    private YouTubeLink? _playlist;
+    public YouTubeLink? Playlist { get => _playlist; set { if (Set(ref _playlist, value)) { Raise(nameof(HasPlaylist)); Raise(nameof(PlaylistHasVideo)); } } }
+    public bool HasPlaylist => Playlist is not null;
+    public bool PlaylistHasVideo => Playlist?.VideoUrl is not null;
+    public ObservableCollection<DownloadJob> Jobs { get; } = [];
+    public ObservableCollection<DownloadJob> VisibleJobs { get; } = [];
+    private string _filter = "all";
+    public string Filter { get => _filter; set { if (Set(ref _filter, value)) { Raise(nameof(AllFilter)); Raise(nameof(ActiveFilter)); Raise(nameof(CompletedFilter)); RefreshVisible(); } } }
+    public bool AllFilter => Filter == "all";
+    public bool ActiveFilter => Filter == "active";
+    public bool CompletedFilter => Filter == "completed";
+    public int TotalCount => Jobs.Count;
+    public int ActiveCount => Jobs.Count(job => job.IsActive);
+    public int CompletedCount => Jobs.Count(job => job.IsCompleted);
+    public bool HasFinished => Jobs.Any(job => !job.IsActive);
+    public bool IsEmpty => VisibleJobs.Count == 0;
+    public string EmptyTitle => Filter == "all" ? "Dê play na sua coleção." : Filter == "active" ? "Tudo em dia por aqui." : "Suas músicas vão aparecer aqui.";
+    public string EmptyHint => Filter == "all" ? "Cole um link acima. A gente cuida do resto." : "Seus downloads aparecerão nesta aba.";
+    public string FooterText => Jobs.Any(job => job.IsBusy) ? $"{Jobs.Count(job => job.IsBusy)} música(s) a caminho" : "Pronto para a sua próxima descoberta";
+    public RelayCommand DownloadCommand { get; }
+    public RelayCommand OpenSettingsCommand { get; }
+    public RelayCommand CloseSettingsCommand { get; }
+    public RelayCommand SaveSettingsCommand { get; }
+    public RelayCommand RestoreCommand { get; }
+    public RelayCommand ThemeCommand { get; }
+    public RelayCommand OpenFolderCommand { get; }
+    public RelayCommand ClearCommand { get; }
+    public RelayCommand AllCommand { get; }
+    public RelayCommand ActiveCommand { get; }
+    public RelayCommand CompletedCommand { get; }
+    public RelayCommand OnlyTrackCommand { get; }
+    public RelayCommand PlaylistCommand { get; }
+    public RelayCommand CancelPlaylistCommand { get; }
+    public event Action<DownloadJob>? DownloadCompleted;
+    public MainViewModel()
+    {
+        DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && IsReady && !string.IsNullOrWhiteSpace(Url));
+        OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
+        SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); });
+        ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme == "dark" ? "light" : "dark"; ApplyTheme(); await SaveAsync(); }));
+        OpenFolderCommand = new(() => OpenFolder());
+        ClearCommand = new(() => _queue?.ClearFinished());
+        AllCommand = new(() => Filter = "all"); ActiveCommand = new(() => Filter = "active"); CompletedCommand = new(() => Filter = "completed");
+        OnlyTrackCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, false)); });
+        PlaylistCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, true)); });
+        CancelPlaylistCommand = new(() => Playlist = null);
+    }
+    public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory)
+    {
+        _store = new(dataDirectory, legacyDirectory);
+        _state = await _store.LoadAsync();
+        var tools = ToolPaths.Locate(toolDirectory);
+        _queue = new(tools, Settings, _state.Jobs);
+        _queue.Changed += () => Dispatcher.UIThread.Post(() => { if (!_disposed) { SyncJobs(); ScheduleSave(); } });
+        _queue.Completed += job => Dispatcher.UIThread.Post(() => { ShowToast($"{job.Title} está pronta para ouvir."); if (Settings.Notifications) DownloadCompleted?.Invoke(job); });
+        _queue.Diagnostic += (id, error) => { try { var clean = System.Text.RegularExpressions.Regex.Replace(error, @"https?://\S+", "[endereço omitido]"); File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{clean}\n"); } catch (IOException) { } };
+        SyncJobs(); ApplyTheme(); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
+        var health = await ToolHealthCheck.CheckAsync(tools);
+        ToolVersion = health.Version; IsReady = health.Ready;
+        HealthText = health.Ready ? "Tudo pronto para o play" : "Confira as ferramentas de áudio"; Raise(nameof(ToolVersion));
+        if (_store.ImportedThisLoad) ShowToast("Sua coleção e suas preferências vieram junto. Bem-vindo ao YTMusicRush.");
+    }
+    public async Task SubmitAsync()
+    {
+        if (IsAdding || !IsReady) return;
+        var parsed = YouTubeLink.Parse(Url);
+        if (parsed is null) { InputError = "Link não reconhecido. Cole um link do YouTube."; return; }
+        if (parsed.IsPlaylist) { Playlist = parsed; return; }
+        await EnqueueAsync(parsed, false);
+    }
+    private async Task EnqueueAsync(YouTubeLink parsed, bool playlist)
+    {
+        if (_queue is null || IsAdding) return;
+        IsAdding = true; InputError = ""; Playlist = null;
+        try { var count = await _queue.EnqueueAsync(playlist ? parsed.Url : parsed.VideoUrl!, playlist); if (count > 0) Url = ""; ShowToast(count == 0 ? "Essa música já está na fila." : count == 1 ? "Tudo certo. Sua música entrou na fila." : $"{count} músicas adicionadas. Até 100 itens por playlist."); }
+        finally { IsAdding = false; }
+    }
+    public async Task PasteAsync(string? text)
+    {
+        Url = text ?? "";
+        if (Settings.AutoPaste && YouTubeLink.Parse(Url) is not null) await SubmitAsync();
+    }
+    public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
+    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
+    public async Task SaveSettingsAsync()
+    {
+        _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);
+        var previous = _state.Settings; _state.Settings = _draft.Copy();
+        if (_queue is not null) _queue.Settings = Settings.Copy();
+        try { await SaveAsync(); }
+        catch { _state.Settings = previous; if (_queue is not null) _queue.Settings = previous.Copy(); throw; }
+        ApplyTheme(); IsSettingsOpen = false; Raise(nameof(Settings)); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
+        ShowToast("Tudo salvo. Agora está do seu jeito.");
+    }
+    private void ApplyTheme() { if (Application.Current is { } app) app.RequestedThemeVariant = Settings.Theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark; }
+    public void Control(DownloadJob job, string? action = null)
+    {
+        try { if (job.IsCompleted && action is null) OpenFolder(job); else _queue?.Control(job.Id, action ?? (job.CanPause ? "pause" : job.CanResume ? "resume" : "retry")); }
+        catch (Exception ex) { ShowToast(ex.Message, true); }
+    }
+    public void Reorder(string fromId, string targetId)
+    {
+        if (_queue is null || fromId == targetId) return;
+        var ids = _queue.Snapshot.Select(job => job.Id).ToList(); var from = ids.IndexOf(fromId); var to = ids.IndexOf(targetId);
+        if (from < 0 || to < 0) return; ids.RemoveAt(from); ids.Insert(to, fromId);
+        try { _queue.Reorder(ids); } catch (ArgumentException ex) { ShowToast(ex.Message, true); }
+    }
+    public void Move(DownloadJob job, int offset)
+    {
+        var current = VisibleJobs.IndexOf(job); var next = current + offset;
+        if (next >= 0 && next < VisibleJobs.Count) Reorder(job.Id, VisibleJobs[next].Id);
+    }
+    public void OpenFolder(DownloadJob? job = null)
+    {
+        try
+        {
+            var destination = job?.Destination ?? Settings.Destination; Directory.CreateDirectory(destination);
+            if (OperatingSystem.IsWindows() && job?.FilePath is { } file && File.Exists(file)) { var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = false }; info.ArgumentList.Add("/select,"); info.ArgumentList.Add(file); Process.Start(info); }
+            else Process.Start(new ProcessStartInfo(destination) { UseShellExecute = true });
+        }
+        catch { ShowToast("Não foi possível abrir a pasta. Confira se o arquivo ainda está no destino.", true); }
+    }
+    private void SyncJobs()
+    {
+        if (_queue is null) return;
+        var snapshots = _queue.Snapshot;
+        foreach (var existing in Jobs.Where(job => snapshots.All(item => item.Id != job.Id)).ToList()) Jobs.Remove(existing);
+        foreach (var snapshot in snapshots)
+        {
+            var existing = Jobs.FirstOrDefault(job => job.Id == snapshot.Id);
+            if (existing is null) Jobs.Add(snapshot); else existing.Apply(snapshot);
+        }
+        for (var index = 0; index < snapshots.Count; index++) { var current = Jobs.ToList().FindIndex(job => job.Id == snapshots[index].Id); if (current != index) Jobs.Move(current, index); }
+        Raise(nameof(TotalCount)); Raise(nameof(ActiveCount)); Raise(nameof(CompletedCount)); Raise(nameof(HasFinished)); Raise(nameof(FooterText)); RefreshVisible();
+    }
+    private void RefreshVisible()
+    {
+        var desired = Jobs.Where(job => Filter == "all" || (Filter == "active" ? job.IsActive : job.IsCompleted)).ToList();
+        foreach (var job in VisibleJobs.Where(job => !desired.Contains(job)).ToList()) VisibleJobs.Remove(job);
+        for (var i = 0; i < desired.Count; i++) { var at = VisibleJobs.IndexOf(desired[i]); if (at < 0) VisibleJobs.Insert(i, desired[i]); else if (at != i) VisibleJobs.Move(at, i); }
+        Raise(nameof(IsEmpty)); Raise(nameof(EmptyTitle)); Raise(nameof(EmptyHint));
+    }
+    private void ScheduleSave()
+    {
+        _saveDebounce?.Cancel(); _saveDebounce?.Dispose(); _saveDebounce = new();
+        var token = _saveDebounce.Token;
+        _ = DebounceAsync();
+        async Task DebounceAsync() { try { await Task.Delay(500, token); await SaveAsync(); } catch (OperationCanceledException) { } catch { if (!_disposed) ShowToast("Não foi possível salvar o histórico. Confira o espaço disponível.", true); } }
+    }
+    private Task SaveAsync()
+    {
+        if (_store is null || _queue is null) return Task.CompletedTask;
+        _state.Jobs = _queue.Snapshot.ToList(); return _store.SaveAsync(_state);
+    }
+    public async void Run(Func<Task> operation) { try { await operation(); } catch (OperationCanceledException) { } catch (Exception ex) { ShowToast(ex.Message, true); } }
+    public void ShowToast(string message, bool error = false)
+    {
+        ToastIsError = error; Raise(nameof(ToastIsError)); Toast = message;
+        _toastDelay?.Cancel(); _toastDelay?.Dispose(); _toastDelay = new(); var token = _toastDelay.Token;
+        _ = HideAsync(); async Task HideAsync() { try { await Task.Delay(error ? 6500 : 4500, token); Toast = ""; } catch (OperationCanceledException) { } }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true; _saveDebounce?.Cancel(); _toastDelay?.Cancel();
+        if (_queue is not null) { await _queue.DisposeAsync(); await SaveAsync(); }
+        _saveDebounce?.Dispose(); _toastDelay?.Dispose();
+    }
+}

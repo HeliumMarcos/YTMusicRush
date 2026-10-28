@@ -1,0 +1,105 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+
+namespace YTMusicRush.Core;
+
+public abstract class ObservableObject : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value; Raise(name); return true;
+    }
+    protected void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<JobStatus>))]
+public enum JobStatus { Queued, Preparing, Downloading, Converting, Paused, Completed, Cancelled, Error }
+
+public sealed class AppSettings
+{
+    public int Quality { get; set; } = 192;
+    public string Destination { get; set; } = DefaultDestination;
+    public bool AutoPaste { get; set; }
+    public bool Notifications { get; set; } = true;
+    public bool History { get; set; } = true;
+    public string Theme { get; set; } = "dark";
+    public static string DefaultDestination => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) is { Length: > 0 } music ? music : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "YTMusicRush");
+    public AppSettings Copy() => (AppSettings)MemberwiseClone();
+    public void Normalize()
+    {
+        if (Quality is not (128 or 192 or 256 or 320)) Quality = 192;
+        if (string.IsNullOrWhiteSpace(Destination) || !Path.IsPathFullyQualified(Destination)) Destination = DefaultDestination;
+        if (Theme != "light") Theme = "dark";
+    }
+}
+
+public sealed class DownloadJob : ObservableObject
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("D");
+    public string Url { get; set; } = "";
+    private string _title = "Encontrando sua música…";
+    public string Title { get => _title; set => Set(ref _title, value); }
+    private string _channel = "YouTube";
+    public string Channel { get => _channel; set => Set(ref _channel, value); }
+    public string? Thumbnail { get; set; }
+    public double Duration { get; set; }
+    private JobStatus _status;
+    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); } } }
+    private double _progress;
+    public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(ProgressText)); } }
+    private double _speed;
+    public double Speed { get => _speed; set { if (Set(ref _speed, value)) Raise(nameof(TransferText)); } }
+    private double _eta;
+    public double Eta { get => _eta; set { if (Set(ref _eta, value)) Raise(nameof(TransferText)); } }
+    public int Quality { get; set; } = 192;
+    public string Destination { get; set; } = "";
+    public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    public string? FilePath { get; set; }
+    private string? _error;
+    public string? Error { get => _error; set { if (Set(ref _error, value)) Raise(nameof(HasError)); } }
+    [JsonIgnore] public bool IsActive => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Paused;
+    [JsonIgnore] public bool IsBusy => Status is JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting;
+    [JsonIgnore] public bool CanPause => IsBusy || Status == JobStatus.Queued;
+    [JsonIgnore] public bool CanResume => Status == JobStatus.Paused;
+    [JsonIgnore] public bool CanRetry => Status is JobStatus.Error or JobStatus.Cancelled;
+    [JsonIgnore] public bool IsCompleted => Status == JobStatus.Completed;
+    [JsonIgnore] public bool HasError => Status == JobStatus.Error && !string.IsNullOrEmpty(Error);
+    [JsonIgnore] public string ProgressText => $"{Math.Round(Progress)}%";
+    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {Quality} kbps{(Duration > 0 ? $"  ·  {TimeSpan.FromSeconds(Duration):m\\:ss}" : "")}";
+    [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
+    [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
+    [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); }
+    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error };
+    public void Apply(DownloadJob source)
+    {
+        Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
+        Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
+        Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
+        RefreshMetadata();
+    }
+}
+
+public sealed class LibraryState
+{
+    public int Version { get; set; } = 2;
+    public AppSettings Settings { get; set; } = new();
+    public List<DownloadJob> Jobs { get; set; } = [];
+    public bool ImportedLegacy { get; set; }
+}
+
+public sealed record ToolPaths(string Downloader, string Converter, string Probe, string Runtime)
+{
+    public static ToolPaths Locate(string directory)
+    {
+        string Locate(string name) { var path = Path.Combine(directory, name + (OperatingSystem.IsWindows() ? ".exe" : "")); return File.Exists(path) ? path : name; }
+        return new(Locate("yt-dlp"), Locate("ffmpeg"), Locate("ffprobe"), Locate("node"));
+    }
+}
+public sealed record ToolHealth(bool Downloader, bool Converter, bool Runtime, string Version)
+{
+    public bool Ready => Downloader && Converter && Runtime;
+}
