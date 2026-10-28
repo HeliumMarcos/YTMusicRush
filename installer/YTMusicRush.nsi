@@ -2,17 +2,17 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "YTMusicRush"
-OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.1.0-win-x64-Setup.exe"
+OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.2.0-win-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\YTMusicRush"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 SetDatablockOptimize on
 BrandingText "YTMusicRush · Seu som, no seu ritmo."
-VIProductVersion "1.1.0.0"
+VIProductVersion "1.2.0.0"
 VIAddVersionKey /LANG=1046 "ProductName" "YTMusicRush"
 VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do YTMusicRush"
-VIAddVersionKey /LANG=1046 "FileVersion" "1.1.0"
+VIAddVersionKey /LANG=1046 "FileVersion" "1.2.0"
 VIAddVersionKey /LANG=1046 "LegalCopyright" "Copyright © 2026 HeliumMarcos"
 !define MUI_ICON "${PROJECT_DIR}\assets\icon.ico"
 !define MUI_UNICON "${PROJECT_DIR}\assets\icon.ico"
@@ -54,7 +54,7 @@ Section "YTMusicRush (obrigatório)" MainSection
   CreateShortcut "$SMPROGRAMS\YTMusicRush\YTMusicRush.lnk" "$INSTDIR\YTMusicRush.exe"
   CreateShortcut "$SMPROGRAMS\YTMusicRush\Desinstalar YTMusicRush.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayName" "YTMusicRush"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "1.1.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "1.2.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "Publisher" "HeliumMarcos"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'

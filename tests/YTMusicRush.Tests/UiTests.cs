@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Xunit;
 using YTMusicRush.App;
+using YTMusicRush.Core;
 
 [assembly: AvaloniaTestApplication(typeof(YTMusicRush.Tests.TestAppBuilder))]
 
@@ -17,6 +18,39 @@ public static class TestAppBuilder
 
 public sealed class UiTests
 {
+    [AvaloniaFact]
+    public async Task ContinuousProgressIsSavedBeforeDownloadStops()
+    {
+        using var temp = new TempDirectory(); var profile = Path.Combine(temp.Path, "profile");
+        await new LibraryStore(profile).SaveAsync(new() { Jobs = [new() { Url = "https://youtu.be/jNQXAC9IVRw", Destination = temp.Path, Status = JobStatus.Paused }] }, TestContext.Current.CancellationToken);
+        await using var vm = new MainViewModel();
+        await vm.InitializeAsync(Path.Combine(temp.Path, "missing-tools"), profile, null, new ContinuousProgressRunner());
+        Assert.True(vm.HasRecovered);
+        var window = new MainWindow(vm, false); window.Show(); Dispatcher.UIThread.RunJobs();
+        Assert.True(window.FindControl<Border>("RecoveryBanner")!.IsEffectivelyVisible);
+        var directory = Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR");
+        if (directory is not null) { Directory.CreateDirectory(directory); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); using var frame = window.CaptureRenderedFrame(); frame!.Save(Path.Combine(directory, "fila-recuperada.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
+        vm.Control(vm.Jobs.Single());
+        var savedWhileRunning = false;
+        for (var i = 0; i < 80; i++)
+        {
+            await Task.Delay(40, TestContext.Current.CancellationToken); Dispatcher.UIThread.RunJobs();
+            var saved = await new LibraryStore(profile).LoadAsync(TestContext.Current.CancellationToken);
+            if (saved.Jobs.Single().Progress > 5) { savedWhileRunning = vm.Jobs.Single().Status == JobStatus.Downloading; break; }
+        }
+        Assert.True(savedWhileRunning, "O progresso deve ser salvo enquanto os eventos continuam chegando.");
+        await vm.DisposeAsync();
+        Assert.Equal(JobStatus.Paused, (await new LibraryStore(profile).LoadAsync(TestContext.Current.CancellationToken)).Jobs.Single().Status);
+        window.Close();
+    }
+    private sealed class ContinuousProgressRunner : IProcessRunner
+    {
+        public async Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> arguments, Action<string>? onLine, CancellationToken token)
+        {
+            var progress = 10;
+            while (true) { onLine?.Invoke($"__PROGRESS__{{\"downloaded\":{progress++},\"total\":1000,\"speed\":100,\"eta\":10,\"status\":\"downloading\"}}"); await Task.Delay(30, token); }
+        }
+    }
     [AvaloniaFact]
     public void WindowRendersNewBrandAndEmptyQueue()
     {
@@ -72,6 +106,11 @@ public sealed class UiTests
         using var drawer = window.CaptureRenderedFrame(); Assert.NotNull(drawer);
         if (directory is not null) drawer.Save(Path.Combine(directory, "configuracoes.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         Assert.True(window.FindControl<Border>("SettingsPanel")!.Bounds.Width <= window.ClientSize.Width);
+        vm.CloseSettingsCommand.Execute(null); Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var light = window.CaptureRenderedFrame(); Assert.NotNull(light);
+        if (directory is not null) light.Save(Path.Combine(directory, "inicio-claro.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         window.Close();
     }
 }

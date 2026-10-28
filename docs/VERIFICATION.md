@@ -2,6 +2,17 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.2.0 — primeira etapa do plano
+
+- 61 testes .NET em Release e 4 testes de mensagens da extensão aprovados. Sem falhas; compilação final sem avisos.
+- Novas regressões cobrem retenção com 150 concluídos e tarefas pendentes/falhas, histórico ligado/desligado, leitura de perfil v2, ordem preservada e recuperação pausada.
+- Teste Avalonia com processo simulado emitindo progresso a cada 30 ms confirma que o progresso é salvo durante o download, antes do fechamento. O perfil foi isolado e a tarefa retornou pausada após encerrar.
+- Corrigidos e testados o evento de atualização de thumbnail, durações de mais de uma hora/dia, prioridade da classificação de restrição de idade e preservação de falhas ao limpar concluídos.
+- UI renderizada em Skia com tema escuro, tema claro e aviso de fila recuperada. Capturas em `docs/screenshots/` inspecionadas.
+- Ícones PNG/ICO derivados do SVG do projeto; moldura escura e azul da referência, símbolo interno de música e download. App e extensão usam a mesma identidade.
+- Teste de navegador repetido com a extensão azul, incluindo inserção do botão na página pública real do YouTube e navegação interna em ambiente isolado.
+- Etapas futuras, critérios de aceite e limites da migração estão em `docs/ROADMAP.md`.
+
 ## Atualização 1.1.0 — extensão do Chrome
 
 - 50 testes .NET aprovados em Release e 4 testes Node de mensagens, permissões e identidade da extensão.

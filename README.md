@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.1.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.2.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -61,6 +61,14 @@ Os workflows do GitHub verificam a solução e permitem gerar o instalador como 
 
 ## Dados e licenças
 
+O [plano de melhorias por etapas](docs/ROADMAP.md) acompanha a evolução do app. A versão 1.2.0 entrega a primeira etapa: identidade azul e correções de integridade da fila, thumbnails, duração e mensagens de erro.
+
+Tarefas pendentes e falhas são preservadas independentemente do histórico de concluídos. O limite de 100 registros vale somente para o histórico; ao reabrir, downloads interrompidos voltam pausados e podem ser retomados pelo aviso na tela. “Limpar concluídos” mantém as falhas e os pendentes. O formato v3 de `library.json` lê os perfis anteriores automaticamente.
+
 Preferências e histórico ficam em `%APPDATA%/YTMusicRush/`. MP3s ficam no destino escolhido. Desinstalar o programa preserva ambos. O app não lê cookies nem acessa contas de navegador. Salve conteúdos que você tenha autorização para baixar.
 
 O código do projeto usa licença MIT. Ferramentas e bibliotecas mantêm suas próprias licenças, incluídas em `licenses/` na distribuição. Veja [licenças e fontes](licenses/THIRD-PARTY.md). Windows x64 é a distribuição validada; os demais sistemas dependem de builds e ferramentas específicos.
+
+## Identidade visual
+
+O ícone tem fonte vetorial em `assets/icon.svg`. Para regenerar PNG e ICO após editar o SVG, execute `npm ci --prefix extensions`, instale o Chromium do Playwright e execute `node scripts/icons.mjs`. A moldura e o gradiente azul seguem a referência visual escolhida pelo proprietário; o símbolo interno identifica música e download.

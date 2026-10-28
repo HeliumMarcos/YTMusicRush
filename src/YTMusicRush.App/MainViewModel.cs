@@ -21,7 +21,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private LibraryStore? _store;
     private LibraryState _state = new();
     private DownloadQueue? _queue;
-    private CancellationTokenSource? _saveDebounce;
+    private readonly CancellationTokenSource _saveShutdown = new();
+    private Task? _progressSave;
     private CancellationTokenSource? _toastDelay;
     private bool _disposed;
     private string _url = "";
@@ -36,6 +37,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string DownloadLabel => IsAdding ? "Preparando…" : "Baixar MP3";
     private bool _isReady;
     public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) DownloadCommand.Refresh(); } }
+    private bool _isCheckingTools = true;
+    public bool IsCheckingTools { get => _isCheckingTools; private set { if (Set(ref _isCheckingTools, value)) Raise(nameof(HasToolProblem)); } }
+    public bool HasToolProblem => !IsCheckingTools && !IsReady;
+    private int _recoveredCount;
+    public int RecoveredCount { get => _recoveredCount; private set { if (Set(ref _recoveredCount, value)) { Raise(nameof(HasRecovered)); Raise(nameof(RecoveryText)); } } }
+    public bool HasRecovered => RecoveredCount > 0;
+    public string RecoveryText => RecoveredCount == 1 ? "1 download pendente recuperado. Retome quando quiser." : $"{RecoveredCount} downloads pendentes recuperados. Retome quando quiser.";
     private string _healthText = "Preparando suas ferramentas…";
     public string HealthText { get => _healthText; private set => Set(ref _healthText, value); }
     public string ToolVersion { get; private set; } = "";
@@ -73,7 +81,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public int TotalCount => Jobs.Count;
     public int ActiveCount => Jobs.Count(job => job.IsActive);
     public int CompletedCount => Jobs.Count(job => job.IsCompleted);
-    public bool HasFinished => Jobs.Any(job => !job.IsActive);
+    public bool HasFinished => Jobs.Any(job => job.IsCompleted);
     public bool IsEmpty => VisibleJobs.Count == 0;
     public string EmptyTitle => Filter == "all" ? "Dê play na sua coleção." : Filter == "active" ? "Tudo em dia por aqui." : "Suas músicas vão aparecer aqui.";
     public string EmptyHint => Filter == "all" ? "Cole um link acima. A gente cuida do resto." : "Seus downloads aparecerão nesta aba.";
@@ -92,6 +100,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public RelayCommand OnlyTrackCommand { get; }
     public RelayCommand PlaylistCommand { get; }
     public RelayCommand CancelPlaylistCommand { get; }
+    public RelayCommand ResumeRecoveredCommand { get; }
     public event Action<DownloadJob>? DownloadCompleted;
     public MainViewModel()
     {
@@ -105,19 +114,21 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OnlyTrackCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, false)); });
         PlaylistCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, true)); });
         CancelPlaylistCommand = new(() => Playlist = null);
+        ResumeRecoveredCommand = new(() => { if (!IsReady || _queue is null) return; foreach (var job in _queue.Snapshot.Where(job => job.CanResume)) _queue.Control(job.Id, "resume"); RecoveredCount = 0; });
     }
-    public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory)
+    public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory, IProcessRunner? processRunner = null)
     {
         _store = new(dataDirectory, legacyDirectory);
         _state = await _store.LoadAsync();
+        RecoveredCount = _store.RecoveredCount;
         var tools = ToolPaths.Locate(toolDirectory);
-        _queue = new(tools, Settings, _state.Jobs);
-        _queue.Changed += () => Dispatcher.UIThread.Post(() => { if (!_disposed) { SyncJobs(); ScheduleSave(); } });
+        _queue = new(tools, Settings, _state.Jobs, processRunner);
+        _queue.Changed += () => Dispatcher.UIThread.Post(() => { if (!_disposed) ScheduleSave(SyncJobs()); });
         _queue.Completed += job => Dispatcher.UIThread.Post(() => { ShowToast($"{job.Title} está pronta para ouvir."); if (Settings.Notifications) DownloadCompleted?.Invoke(job); });
         _queue.Diagnostic += (id, error) => { try { var clean = System.Text.RegularExpressions.Regex.Replace(error, @"https?://\S+", "[endereço omitido]"); File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{clean}\n"); } catch (IOException) { } };
         SyncJobs(); ApplyTheme(); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
         var health = await ToolHealthCheck.CheckAsync(tools);
-        ToolVersion = health.Version; IsReady = health.Ready;
+        ToolVersion = health.Version; IsReady = health.Ready; IsCheckingTools = false;
         HealthText = health.Ready ? "Tudo pronto para o play" : "Confira as ferramentas de áudio"; Raise(nameof(ToolVersion));
         if (_store.ImportedThisLoad) ShowToast("Sua coleção e suas preferências vieram junto. Bem-vindo ao YTMusicRush.");
     }
@@ -195,10 +206,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         catch { ShowToast("Não foi possível abrir a pasta. Confira se o arquivo ainda está no destino.", true); }
     }
-    private void SyncJobs()
+    private bool SyncJobs()
     {
-        if (_queue is null) return;
+        if (_queue is null) return false;
         var snapshots = _queue.Snapshot;
+        var checkpoint = Jobs.Count != snapshots.Count || snapshots.Where((job, index) => Jobs[index].Id != job.Id || Jobs[index].Status != job.Status).Any();
         foreach (var existing in Jobs.Where(job => snapshots.All(item => item.Id != job.Id)).ToList()) Jobs.Remove(existing);
         foreach (var snapshot in snapshots)
         {
@@ -207,6 +219,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         for (var index = 0; index < snapshots.Count; index++) { var current = Jobs.ToList().FindIndex(job => job.Id == snapshots[index].Id); if (current != index) Jobs.Move(current, index); }
         Raise(nameof(TotalCount)); Raise(nameof(ActiveCount)); Raise(nameof(CompletedCount)); Raise(nameof(HasFinished)); Raise(nameof(FooterText)); RefreshVisible();
+        if (RecoveredCount > 0) RecoveredCount = Jobs.Count(job => job.CanResume);
+        return checkpoint;
     }
     private void RefreshVisible()
     {
@@ -215,12 +229,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         for (var i = 0; i < desired.Count; i++) { var at = VisibleJobs.IndexOf(desired[i]); if (at < 0) VisibleJobs.Insert(i, desired[i]); else if (at != i) VisibleJobs.Move(at, i); }
         Raise(nameof(IsEmpty)); Raise(nameof(EmptyTitle)); Raise(nameof(EmptyHint));
     }
-    private void ScheduleSave()
+    private void ScheduleSave(bool checkpoint)
     {
-        _saveDebounce?.Cancel(); _saveDebounce?.Dispose(); _saveDebounce = new();
-        var token = _saveDebounce.Token;
-        _ = DebounceAsync();
-        async Task DebounceAsync() { try { await Task.Delay(500, token); await SaveAsync(); } catch (OperationCanceledException) { } catch { if (!_disposed) ShowToast("Não foi possível salvar o histórico. Confira o espaço disponível.", true); } }
+        if (checkpoint) Run(SaveAsync);
+        else if (_progressSave is null || _progressSave.IsCompleted) _progressSave = SaveProgressAsync();
+    }
+    private async Task SaveProgressAsync()
+    {
+        try { await Task.Delay(500, _saveShutdown.Token); await SaveAsync(); }
+        catch (OperationCanceledException) { }
+        catch { if (!_disposed) ShowToast("Não foi possível salvar a fila. Confira o espaço disponível.", true); }
     }
     private Task SaveAsync()
     {
@@ -237,8 +255,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
-        _disposed = true; _saveDebounce?.Cancel(); _toastDelay?.Cancel();
+        _disposed = true; await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        if (_progressSave is not null) await _progressSave;
         if (_queue is not null) { await _queue.DisposeAsync(); await SaveAsync(); }
-        _saveDebounce?.Dispose(); _toastDelay?.Dispose();
+        _saveShutdown.Dispose(); _toastDelay?.Dispose();
     }
 }

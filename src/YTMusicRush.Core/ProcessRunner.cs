@@ -38,8 +38,8 @@ public static class DownloadErrors
 {
     public static string Friendly(string message)
     {
-        if (Contains("sign in", "confirm you're not a bot", "confirm you’re not a bot")) return "O YouTube pediu uma confirmação no navegador. Abra o vídeo no YouTube e tente novamente.";
         if (Contains("confirm your age", "age-restricted")) return "Este vídeo exige confirmação de idade no YouTube.";
+        if (Contains("sign in", "confirm you're not a bot", "confirm you’re not a bot")) return "O YouTube exige autenticação ou confirmação no navegador. O aplicativo não compartilha a sessão do Chrome. Tente outro vídeo ou tente novamente mais tarde.";
         if (Contains("429", "too many requests")) return "O YouTube limitou as tentativas por enquanto. Aguarde alguns minutos antes de tentar novamente.";
         if (Contains("403", "410", "forbidden")) return "O YouTube recusou a conexão de áudio. Tente novamente; se persistir, atualize o aplicativo.";
         if (Contains("private", "unavailable", "removed", "not available", "copyright")) return "Este vídeo está privado ou indisponível. Tente outro link.";

@@ -1,24 +1,22 @@
-# YTMusicRush 1.1.0
+# YTMusicRush 1.2.0 — Etapa 1: fila confiável e identidade azul
 
-Botão **Baixar MP3** no YouTube por uma extensão do Chrome, com envio direto para a fila do aplicativo.
+Primeira entrega do plano de melhorias, com prioridade para a preservação das tarefas.
 
-- Extensão Manifest V3 incluída no instalador e em ZIP.
-- Botão abaixo do vídeo, navegação interna do YouTube e feedback de envio.
-- Comunicação local por Native Messaging: abre o app quando necessário e confirma a entrada do vídeo na fila.
-- Qualidade e pasta seguem as preferências do YTMusicRush.
-- Configurações do app incluem instruções e botão para abrir a pasta da extensão.
-- Tela principal compacta conforme o esboço: frases abaixo do nome, sem título grande ou disco.
-- 50 testes .NET e 4 testes de validação da extensão aprovados; verificação adicional em Chromium e download real pela extensão.
+- Fila recuperável separada do histórico no armazenamento v3, com leitura dos perfis antigos.
+- Pendentes e falhas sobrevivem mesmo com histórico desativado ou mais de 100 concluídos.
+- Salvamento de transições de status e de progresso durante transferências contínuas.
+- Aviso de tarefas recuperadas com ação para retomar; a retomada continua explícita.
+- “Limpar concluídos” preserva falhas e tarefas pendentes.
+- Atualização de thumbnails corrigida; durações longas mostram horas; restrição de idade classificada corretamente.
+- Status de cada item e indicador de saúde das ferramentas mais claros.
+- Novo ícone com moldura escura, fundo azul e símbolo de música/download. Cores de destaque azuis no app e na extensão.
 
-## Instalar e ativar
+O plano completo está em `docs/ROADMAP.md`. A atualização assistida do motor, acessibilidade/layout compacto, gestão em massa e recursos de biblioteca seguem nas próximas etapas.
 
-1. Instale **YTMusicRush-1.1.0-win-x64-Setup.exe**.
-2. No app, abra **Configurações → Extensão do Chrome → Abrir pasta da extensão**.
-3. No Chrome, abra `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta da extensão instalada.
-4. Recarregue o YouTube e clique em **Baixar MP3** abaixo do vídeo.
+## Instalar
 
-A extensão está incluída em `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension`. O ZIP **YTMusicRush-1.1.0-Chrome.zip** é uma cópia para carregar manualmente; a integração nativa requer o aplicativo instalado. Após atualizar, recarregue a extensão no Chrome.
+Use **YTMusicRush-1.2.0-win-x64-Setup.exe**, com .NET, yt-dlp, FFmpeg, ffprobe, Node e extensão incluídos. O arquivo **SHA256SUMS.txt** contém os hashes do instalador e de **YTMusicRush-1.2.0-Chrome.zip**.
 
-**SHA256SUMS.txt** contém os checksums do instalador e do ZIP. O instalador inclui .NET, yt-dlp, Node e FFmpeg e preserva as preferências e músicas existentes.
+Após atualizar, recarregue a extensão em `chrome://extensions` e recarregue o YouTube. Para a primeira ativação, use “Carregar sem compactação” na pasta `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension`.
 
-Repositório e release privados. O instalador não está assinado digitalmente. Extensão distribuída localmente, fora da Chrome Web Store. Windows x64.
+A instalação preserva músicas e preferências. A mudança não reconstrói registros que já tenham sido descartados por versões anteriores. Repositório e release privados, Windows x64; instalador sem assinatura digital.

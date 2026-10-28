@@ -185,7 +185,7 @@ public sealed class DownloadQueue : IAsyncDisposable
         }
         Notify();
     }
-    public void ClearFinished() { lock (_gate) _jobs.RemoveAll(job => !job.IsActive); Notify(); }
+    public void ClearFinished() { lock (_gate) _jobs.RemoveAll(job => job.IsCompleted); Notify(); }
     public async ValueTask DisposeAsync()
     {
         List<Task> tasks;

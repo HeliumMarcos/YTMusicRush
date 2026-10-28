@@ -44,7 +44,8 @@ public sealed class DownloadJob : ObservableObject
     public string Title { get => _title; set => Set(ref _title, value); }
     private string _channel = "YouTube";
     public string Channel { get => _channel; set => Set(ref _channel, value); }
-    public string? Thumbnail { get; set; }
+    private string? _thumbnail;
+    public string? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
     public double Duration { get; set; }
     private JobStatus _status;
     public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); } } }
@@ -68,7 +69,12 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public bool IsCompleted => Status == JobStatus.Completed;
     [JsonIgnore] public bool HasError => Status == JobStatus.Error && !string.IsNullOrEmpty(Error);
     [JsonIgnore] public string ProgressText => $"{Math.Round(Progress)}%";
-    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {Quality} kbps{(Duration > 0 ? $"  ·  {TimeSpan.FromSeconds(Duration):m\\:ss}" : "")}";
+    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {Quality} kbps{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
+    private static string FormatDuration(double seconds)
+    {
+        var duration = TimeSpan.FromSeconds(seconds);
+        return duration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}" : $"{duration.Minutes}:{duration.Seconds:00}";
+    }
     [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
@@ -85,7 +91,7 @@ public sealed class DownloadJob : ObservableObject
 
 public sealed class LibraryState
 {
-    public int Version { get; set; } = 2;
+    public int Version { get; set; } = 3;
     public AppSettings Settings { get; set; } = new();
     public List<DownloadJob> Jobs { get; set; } = [];
     public bool ImportedLegacy { get; set; }
