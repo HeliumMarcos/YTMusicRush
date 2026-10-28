@@ -2,6 +2,18 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.1 — etapa 2 e simultaneidade
+
+- 90 testes .NET aprovados, sem falhas, incluindo atualização com hash incorreto, versão incorreta, falha após a troca, cancelamento, indisponibilidade de rede e rollback; uma cópia anterior alterada é rejeitada.
+- Consulta real ao repositório oficial do yt-dlp, download verificado e execução em diretório isolado: `2026.10.21 → 2026.10.26 → 2026.10.21`. Resultado em `work/engine-real-1.3.1-2/verification.json`. SHA-256 da versão nova: `f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d`.
+- Corrigido o tipo de conteúdo aceito na consulta JSON da API durante a verificação real; a regressão confere os cabeçalhos das consultas e downloads separadamente.
+- Manutenção bloqueia pedidos e retomadas e só obtém acesso exclusivo com fila em repouso, inclusive preparação de playlists. Diagnóstico distingue ffprobe de FFmpeg e respeita cancelamento.
+- Simulações de rede, disco, autenticação e idade passam pela fila e preservam categoria e diagnóstico sem URLs assinadas após reabrir o perfil. Teste verifica também o código de disco cheio do Windows.
+- Concorrência configurável, padrão e persistência verificados; aumentar inicia tarefas aguardando, reduzir não interrompe as atuais. Fila com 100 pendentes distingue uma nova URL de uma duplicata.
+- Seis testes Node e teste Chromium aprovados. Mensagens de conexão distinguem host ausente, acesso recusado, falha de início e erro de comunicação; navegação lateral, posição, cinema e tela cheia continuam cobertos.
+- UI renderizada com ferramentas locais reais e consulta da versão disponível. `docs/screenshots/ferramentas.png` mostra versões instalada/disponível; menu do item e ação de recuperação testados em Avalonia.
+- O instalador passa a criar atalhos apenas quando ausentes. A verificação do Shell mostrou que o atalho atual já oferecia **Fixar em Iniciar**, portanto não havia uma fixação ativa para observar nesse momento. Não alteramos a configuração de fixações do Windows; a preservação do arquivo/metadados é conferida na atualização local.
+
 ## Atualização 1.3.0 — qualidade automática e download ao colar
 
 - 65 testes .NET aprovados, incluindo padrões de qualidade/colar, persistência de uma escolha explícita de desativar, restauração de padrões e preservação do modo das tarefas antigas.

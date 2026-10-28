@@ -2,6 +2,10 @@ using System.Text.Json;
 
 namespace YTMusicRush.Core;
 
+public sealed record EnqueueResult(int Added, int Duplicates, int Full)
+{
+    public string Message => Added == 0 ? Full > 0 ? "A fila está cheia (100 pendentes). Conclua ou cancele tarefas antes de adicionar mais." : "Essa música já está na fila." : $"{Added} música(s) adicionada(s).{(Duplicates > 0 ? $" {Duplicates} já estava(m) na fila." : "")}{(Full > 0 ? $" {Full} não entrou(aram): fila cheia (100 pendentes)." : "")}";
+}
 public sealed class DownloadQueue : IAsyncDisposable
 {
     private readonly object _gate = new();
@@ -12,14 +16,20 @@ public sealed class DownloadQueue : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private bool _closed;
     private bool _readingPlaylist;
-    public AppSettings Settings { get; set; }
+    private bool _maintenance;
+    private AppSettings _settings;
+    public AppSettings Settings
+    {
+        get { lock (_gate) return _settings.Copy(); }
+        set { lock (_gate) { _settings = value.Copy(); _settings.Normalize(); } Pump(); }
+    }
     public event Action? Changed;
     public event Action<DownloadJob>? Completed;
     public event Action<string, string>? Diagnostic;
     private sealed class RunSlot { public CancellationTokenSource Cancellation { get; } = new(); public Task Task { get; set; } = Task.CompletedTask; }
     public DownloadQueue(ToolPaths tools, AppSettings settings, IEnumerable<DownloadJob>? jobs = null, IProcessRunner? runner = null)
     {
-        _tools = tools; Settings = settings.Copy(); _runner = runner ?? new ProcessRunner(); _jobs = jobs?.Select(j => j.Copy()).ToList() ?? [];
+        _tools = tools; _settings = settings.Copy(); _settings.Normalize(); _runner = runner ?? new ProcessRunner(); _jobs = jobs?.Select(j => j.Copy()).ToList() ?? [];
         foreach (var job in _jobs) if (job.IsBusy || job.Status == JobStatus.Queued) job.Status = JobStatus.Paused;
     }
     public IReadOnlyList<DownloadJob> Snapshot { get { lock (_gate) return _jobs.Select(j => j.Copy()).ToList(); } }
@@ -27,15 +37,27 @@ public sealed class DownloadQueue : IAsyncDisposable
     private void Notify() => Changed?.Invoke();
     private void Update(DownloadJob job, Action update) { lock (_gate) update(); Notify(); }
 
-    public async Task<int> EnqueueAsync(string input, bool entirePlaylist = false, CancellationToken token = default)
+    public bool CanMaintain { get { lock (_gate) return !_closed && !_maintenance && !_readingPlaylist && _running.Count == 0 && !_jobs.Any(j => j.Status == JobStatus.Queued); } }
+    public IDisposable BeginMaintenance()
+    {
+        lock (_gate) { if (!CanMaintain) throw new InvalidOperationException("Pause os downloads e aguarde a preparação terminar antes de alterar o motor."); _maintenance = true; }
+        Notify(); return new MaintenanceLease(this);
+    }
+    private sealed class MaintenanceLease(DownloadQueue queue) : IDisposable
+    {
+        private int _disposed;
+        public void Dispose() { if (Interlocked.Exchange(ref _disposed, 1) != 0) return; lock (queue._gate) queue._maintenance = false; queue.Pump(); }
+    }
+    public async Task<int> EnqueueAsync(string input, bool entirePlaylist = false, CancellationToken token = default) => (await EnqueueDetailedAsync(input, entirePlaylist, token)).Added;
+    public async Task<EnqueueResult> EnqueueDetailedAsync(string input, bool entirePlaylist = false, CancellationToken token = default)
     {
         var parsed = YouTubeLink.Parse(input) ?? throw new ArgumentException("Link não reconhecido. Cole um link do YouTube.");
         List<(string Url, string? Title, string? Channel)> entries = [];
-        lock (_gate) { if (_closed) throw new InvalidOperationException("O aplicativo está sendo fechado."); }
+        lock (_gate) { if (_closed) throw new InvalidOperationException("O aplicativo está sendo fechado."); if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); }
         if (entirePlaylist)
         {
             if (!parsed.IsPlaylist) throw new ArgumentException("Este link não contém uma playlist.");
-            lock (_gate) { if (_readingPlaylist) throw new InvalidOperationException("Aguarde a playlist atual ser preparada."); _readingPlaylist = true; }
+            lock (_gate) { if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); if (_readingPlaylist) throw new InvalidOperationException("Aguarde a playlist atual ser preparada."); _readingPlaylist = true; }
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, _shutdown.Token); timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -52,28 +74,30 @@ public sealed class DownloadQueue : IAsyncDisposable
             finally { lock (_gate) _readingPlaylist = false; }
         }
         else entries.Add((parsed.VideoUrl ?? throw new ArgumentException("Escolha baixar a playlist inteira para este link."), null, null));
-        var added = 0;
+        var added = 0; var duplicates = 0; var full = 0;
         lock (_gate)
         {
-            if (_closed) return 0;
+            if (_closed) return new(0, 0, 0);
+            if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar.");
             var active = _jobs.Where(j => j.IsActive).Select(j => j.Url).ToHashSet();
             var settings = Settings.Copy(); settings.Normalize();
             foreach (var entry in entries)
             {
-                if (active.Count >= 100) break;
-                if (!active.Add(entry.Url)) continue;
+                if (active.Contains(entry.Url)) { duplicates++; continue; }
+                if (active.Count >= 100) { full++; continue; }
+                active.Add(entry.Url);
                 _jobs.Add(new() { Url = entry.Url, Title = entry.Title ?? "Encontrando sua música…", Channel = entry.Channel ?? "YouTube", Quality = settings.Quality, BestQuality = settings.BestQuality, Destination = settings.Destination, Status = JobStatus.Queued }); added++;
             }
         }
-        Notify(); Pump(); return added;
+        Notify(); Pump(); return new(added, duplicates, full);
     }
 
     private void Pump()
     {
         lock (_gate)
         {
-            if (_closed) return;
-            while (_running.Count < 2)
+            if (_closed || _maintenance) return;
+            while (_running.Count < _settings.MaxConcurrentDownloads)
             {
                 var job = _jobs.FirstOrDefault(j => j.Status == JobStatus.Queued && !_running.ContainsKey(j.Id));
                 if (job is null) break;
@@ -101,7 +125,6 @@ public sealed class DownloadQueue : IAsyncDisposable
                     Update(job, () => { job.Status = JobStatus.Preparing; job.Progress = 0; job.Speed = 0; });
                     await Task.Delay(1500, token).ConfigureAwait(false); continue;
                 }
-                Diagnostic?.Invoke(job.Id, result.Error);
                 throw new IOException(result.Error);
             }
             token.ThrowIfCancellationRequested();
@@ -117,7 +140,12 @@ public sealed class DownloadQueue : IAsyncDisposable
         catch (OperationCanceledException) { /* Explicit pause/cancel/close already set the state. */ }
         catch (Exception ex)
         {
-            if (!token.IsCancellationRequested) Update(job, () => { job.Status = JobStatus.Error; job.Error = DownloadErrors.Friendly(ex.Message); job.Speed = 0; });
+            if (!token.IsCancellationRequested)
+            {
+                var failure = DownloadErrors.FromException(ex);
+                var detail = DownloadErrors.Sanitize(ex.Message); Diagnostic?.Invoke(job.Id, detail);
+                Update(job, () => { job.FailureKind = failure.Kind; job.Diagnostic = detail; job.Status = JobStatus.Error; job.Error = failure.Message; job.Speed = 0; job.RefreshMetadata(); });
+            }
         }
         finally
         {
@@ -172,7 +200,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             var job = _jobs.FirstOrDefault(j => j.Id == id) ?? throw new ArgumentException("Esta música não está mais na fila.");
             if (action == "pause" && job.CanPause) { job.Status = JobStatus.Paused; job.Speed = 0; if (_running.TryGetValue(id, out var slot)) slot.Cancellation.Cancel(); }
             else if (action == "cancel" && job.Status is not (JobStatus.Completed or JobStatus.Cancelled)) { job.Status = JobStatus.Cancelled; job.Speed = 0; if (_running.TryGetValue(id, out var slot)) slot.Cancellation.Cancel(); }
-            else if (action == "resume" && job.CanResume || action == "retry" && job.CanRetry) { job.Status = JobStatus.Queued; job.Error = null; job.FilePath = null; }
+            else if (action == "resume" && job.CanResume || action == "retry" && job.CanRetry) { if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); job.Status = JobStatus.Queued; job.Error = null; job.Diagnostic = null; job.FailureKind = DownloadFailureKind.Unknown; job.FilePath = null; }
         }
         Notify(); Pump();
     }

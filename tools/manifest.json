@@ -1,5 +1,5 @@
 {
-  "ytDlp": { "version": "2026.10.21", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.exe", "sha256": "33121D192D706E62F684A06F80918E3F3A8BA52AC3A65213B6951C39C7D9F555" },
+  "ytDlp": { "version": "2026.10.26", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe", "sha256": "F5389D3698ECDE4EF06F4E6B1CE0294FE9AC1396228C8990B8D3416D6D177A7D" },
   "node": { "version": "24.18.0", "url": "https://nodejs.org/dist/v24.18.0/win-x64/node.exe", "sha256": "9A4EB5F1C29C6A2E93852EAD46B999E284A6A5CA8BAB4D4E241D587D025A52DE" },
   "ffmpeg": { "version": "8.1", "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1/ffmpeg-8.1-full_build.zip", "archiveSha256": "587B1C37DE29C5003D01CF65DA10001BAC43A58B88E61AF0FC77C61DAFF04761", "ffmpegSha256": "D1E2A156261ECC675081943197A85F08F2868784A0AF499171EDE89353EDAD31", "ffprobeSha256": "70872C3FFBC43D0B2C570F9837F54D6E9A832F4CA25463E9735B6A3EC0621478", "source": "https://github.com/FFmpeg/FFmpeg/tree/9047fa1b08" },
   "nsis": { "version": "3.0.4.1", "url": "https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z", "sha256": "9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA" },

@@ -28,7 +28,7 @@
       pendingVideo = url; button.disabled = true; label.textContent = "Enviando…"; status.textContent = "Conectando ao aplicativo…"; help.hidden = true;
       try {
         const reply = await chrome.runtime.sendMessage({ type: "DOWNLOAD", url, requestId: crypto.randomUUID() });
-        if (currentUrl() === url) { status.textContent = reply?.message ?? "Confira a fila do aplicativo."; help.hidden = !!reply?.ok; }
+        if (currentUrl() === url) { status.textContent = reply?.message ?? "Confira a fila do aplicativo."; help.hidden = !!reply?.ok || reply?.code === "APP_REQUEST_REJECTED"; }
       } catch {
         if (currentUrl() === url) { status.textContent = "Recarregue esta página após ativar ou atualizar a extensão."; help.hidden = false; }
       } finally {

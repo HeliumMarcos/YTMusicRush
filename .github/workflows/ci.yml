@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '24.18.0'
           package-manager-cache: false
-      - run: node --test extensions/tests/messages.test.mjs
+      - run: node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs
       - run: npm ci --prefix extensions --ignore-scripts
       - run: npx playwright install chromium --no-shell
         working-directory: extensions

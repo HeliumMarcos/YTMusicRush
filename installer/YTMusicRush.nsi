@@ -2,17 +2,17 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "YTMusicRush"
-OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.3.0-win-x64-Setup.exe"
+OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.3.1-win-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\YTMusicRush"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 SetDatablockOptimize on
 BrandingText "YTMusicRush · Seu som, no seu ritmo."
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.3.1.0"
 VIAddVersionKey /LANG=1046 "ProductName" "YTMusicRush"
 VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do YTMusicRush"
-VIAddVersionKey /LANG=1046 "FileVersion" "1.3.0"
+VIAddVersionKey /LANG=1046 "FileVersion" "1.3.1"
 VIAddVersionKey /LANG=1046 "LegalCopyright" "Copyright © 2026 HeliumMarcos"
 !define MUI_ICON "${PROJECT_DIR}\assets\icon.ico"
 !define MUI_UNICON "${PROJECT_DIR}\assets\icon.ico"
@@ -51,10 +51,15 @@ Section "YTMusicRush (obrigatório)" MainSection
   WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge" "" "$INSTDIR\com.ytmusicrush.bridge.json"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\YTMusicRush"
+  ; Keep the existing shell link and its identity so Start pins survive updates.
+  IfFileExists "$SMPROGRAMS\YTMusicRush\YTMusicRush.lnk" start_link_exists
   CreateShortcut "$SMPROGRAMS\YTMusicRush\YTMusicRush.lnk" "$INSTDIR\YTMusicRush.exe"
+  start_link_exists:
+  IfFileExists "$SMPROGRAMS\YTMusicRush\Desinstalar YTMusicRush.lnk" uninstall_link_exists
   CreateShortcut "$SMPROGRAMS\YTMusicRush\Desinstalar YTMusicRush.lnk" "$INSTDIR\Uninstall.exe"
+  uninstall_link_exists:
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayName" "YTMusicRush"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "1.3.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "1.3.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "Publisher" "HeliumMarcos"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
@@ -65,7 +70,9 @@ Section "YTMusicRush (obrigatório)" MainSection
 SectionEnd
 
 Section /o "Atalho na área de trabalho" DesktopSection
+  IfFileExists "$DESKTOP\YTMusicRush.lnk" desktop_link_exists
   CreateShortcut "$DESKTOP\YTMusicRush.lnk" "$INSTDIR\YTMusicRush.exe"
+  desktop_link_exists:
 SectionEnd
 
 Function un.onInit

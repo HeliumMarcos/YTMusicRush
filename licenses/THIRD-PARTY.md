@@ -8,7 +8,7 @@ O instalador distribui programas separados, cada um com sua licença. O código 
 | Avalonia / Fluent / Inter | [AvaloniaUI/Avalonia](https://github.com/AvaloniaUI/Avalonia), MIT; Inter sob SIL Open Font License |
 | SkiaSharp / Skia | [mono/SkiaSharp](https://github.com/mono/SkiaSharp), MIT; [Skia](https://skia.googlesource.com/skia/), BSD e avisos de terceiros |
 | HarfBuzzSharp | [HarfBuzz](https://github.com/harfbuzz/harfbuzz), licença permissiva própria |
-| yt-dlp 2026.10.21 | [release e fontes](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.21); licença do projeto e avisos de dependências incluídos |
+| yt-dlp 2026.10.26 | [release e fontes](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26); licença do projeto e avisos de dependências incluídos |
 | FFmpeg / ffprobe 8.1 full | [build Gyan](https://github.com/GyanD/codexffmpeg/releases/tag/8.1), GPL v3; [fonte FFmpeg correspondente](https://github.com/FFmpeg/FFmpeg/tree/9047fa1b08); [receitas de build](https://github.com/GyanD/codexffmpeg) |
 | Node 24.18.0 | [código-fonte](https://github.com/nodejs/node/tree/v24.18.0), MIT e dependências descritas no arquivo de licença |
 | NSIS (instalador) | [NSIS](https://nsis.sourceforge.io/), licença zlib/libpng e componentes descritos em sua distribuição |

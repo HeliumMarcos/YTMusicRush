@@ -14,6 +14,7 @@ internal static class Program
             return RunNativeHostAsync(args[0]).GetAwaiter().GetResult();
         if (args.Contains("--verify-download")) return Verification.RunAsync(args).GetAwaiter().GetResult();
         if (args.Contains("--verify-browser-bridge")) return Verification.RunBrowserBridgeAsync(args).GetAwaiter().GetResult();
+        if (args.Contains("--verify-engine-update")) return Verification.VerifyEngineUpdateAsync(args).GetAwaiter().GetResult();
         using var mutex = new Mutex(true, OperatingSystem.IsWindows() ? "Local\\YTMusicRush.Desktop" : "YTMusicRush.Desktop", out var created);
         if (!created) return 0;
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); return 0; }
@@ -27,13 +28,32 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
     private static Task<int> RunNativeHostAsync(string origin) => BrowserNativeHost.RunAsync(origin, Console.OpenStandardInput(), Console.OpenStandardOutput(), async (request, token) =>
     {
-        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.3.0", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
+        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.3.1", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
         return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory }), token: token);
     });
 }
 
 internal static class Verification
 {
+    internal static async Task<int> VerifyEngineUpdateAsync(string[] args)
+    {
+        string? Argument(string name) { var index = Array.IndexOf(args, name); return index >= 0 && index + 1 < args.Length ? args[index + 1] : null; }
+        var output = Argument("--output"); var source = Argument("--source");
+        if (output is null || source is null || !Path.IsPathFullyQualified(output) || !Path.IsPathFullyQualified(source) || !File.Exists(source)) return 2;
+        Directory.CreateDirectory(output); var executable = Path.Combine(output, "yt-dlp.exe");
+        if (File.Exists(executable)) return 2;
+        File.Copy(source, executable);
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) }; var updater = new ToolUpdater(client);
+        var release = await updater.CheckAsync();
+        var runner = new ProcessRunner();
+        var before = (await runner.RunAsync(executable, ["--version"], null, CancellationToken.None)).Output.Trim();
+        await updater.InstallAsync(executable, release);
+        var updated = (await runner.RunAsync(executable, ["--version"], null, CancellationToken.None)).Output.Trim();
+        await updater.RollbackAsync(executable);
+        var restored = (await runner.RunAsync(executable, ["--version"], null, CancellationToken.None)).Output.Trim();
+        await File.WriteAllTextAsync(Path.Combine(output, "verification.json"), System.Text.Json.JsonSerializer.Serialize(new { before, available = release.Version, updated, restored, release.Sha256, success = updated == release.Version && before == restored }, LibraryStore.JsonOptions));
+        return updated == release.Version && before == restored ? 0 : 1;
+    }
     internal static async Task<int> RunBrowserBridgeAsync(string[] args)
     {
         var outputIndex = Array.IndexOf(args, "--output");

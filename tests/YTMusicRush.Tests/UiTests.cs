@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using YTMusicRush.App;
 using YTMusicRush.Core;
@@ -18,6 +19,18 @@ public static class TestAppBuilder
 
 public sealed class UiTests
 {
+    [AvaloniaFact]
+    public async Task RecoveryActionAndTrackMenuUseCurrentJob()
+    {
+        await using var vm = new MainViewModel(); var job = new DownloadJob { Url = "https://youtu.be/jNQXAC9IVRw", Title = "Música de teste", Status = JobStatus.Error, Error = "Falha de conexão", FailureKind = DownloadFailureKind.Forbidden };
+        vm.Jobs.Add(job); vm.VisibleJobs.Add(job);
+        var window = new MainWindow(vm, false); window.Show(); Dispatcher.UIThread.RunJobs();
+        var menuButton = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "⋯")); menuButton.ContextMenu!.Open(menuButton); Dispatcher.UIThread.RunJobs();
+        Assert.All(menuButton.ContextMenu.Items.OfType<MenuItem>(), item => Assert.Equal(job.Id, item.Tag));
+        menuButton.ContextMenu.Close(); Assert.Equal("Ver ferramentas", job.RecoveryLabel);
+        vm.Recover(job); Assert.True(vm.IsSettingsOpen);
+        window.Close();
+    }
     [AvaloniaFact]
     public async Task ContinuousProgressIsSavedBeforeDownloadStops()
     {
@@ -81,7 +94,7 @@ public sealed class UiTests
     {
         using var temp = new TempDirectory(); var vm = new MainViewModel();
         await vm.InitializeAsync(Path.Combine(temp.Path, "missing-tools"), Path.Combine(temp.Path, "profile"), null);
-        vm.OpenSettings(); vm.Is256 = true; vm.DraftAutoPaste = false; vm.DraftLight = true; vm.DraftDestination = temp.Path;
+        vm.OpenSettings(); vm.Is256 = true; vm.DraftAutoPaste = false; vm.DraftConcurrent = 4; vm.DraftLight = true; vm.DraftDestination = temp.Path;
         await vm.SaveSettingsAsync();
         Assert.Equal(256, vm.Settings.Quality); Assert.False(vm.Settings.AutoPaste); Assert.Equal("light", vm.Settings.Theme);
         Assert.False(vm.IsSettingsOpen);
@@ -90,6 +103,7 @@ public sealed class UiTests
         Assert.Equal(256, reopened.Settings.Quality); Assert.Equal(temp.Path, reopened.Settings.Destination);
         Assert.False(reopened.Settings.BestQuality);
         Assert.False(reopened.Settings.AutoPaste);
+        Assert.Equal(4, reopened.Settings.MaxConcurrentDownloads);
     }
     [AvaloniaFact]
     public void FilterChangesEmptyMessagesAndRadioState()
@@ -101,9 +115,12 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
-    public void RenderWindowAndDrawerWithoutLayoutOverflow()
+    public async Task RenderWindowAndDrawerWithoutLayoutOverflow()
     {
-        var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show();
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel();
+        var localTools = Environment.GetEnvironmentVariable("YTMUSICRUSH_RENDER_TOOLS");
+        if (localTools is not null) { await vm.InitializeAsync(localTools, temp.Path, null); await vm.CheckEngineAsync(); }
+        var window = new MainWindow(vm, false); window.Show();
         var directory = Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR");
         Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var frame = window.CaptureRenderedFrame(); Assert.NotNull(frame); Assert.True(frame.PixelSize.Width >= 880);
@@ -112,6 +129,10 @@ public sealed class UiTests
         using var drawer = window.CaptureRenderedFrame(); Assert.NotNull(drawer);
         if (directory is not null) drawer.Save(Path.Combine(directory, "configuracoes.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         Assert.True(window.FindControl<Border>("SettingsPanel")!.Bounds.Width <= window.ClientSize.Width);
+        Assert.Equal(2, window.FindControl<ComboBox>("ConcurrentDownloadsOption")!.SelectedItem);
+        window.FindControl<StackPanel>("ToolsSection")!.BringIntoView(); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var tools = window.CaptureRenderedFrame(); Assert.NotNull(tools);
+        if (directory is not null) tools.Save(Path.Combine(directory, "ferramentas.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         vm.CloseSettingsCommand.Execute(null); Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var light = window.CaptureRenderedFrame(); Assert.NotNull(light);

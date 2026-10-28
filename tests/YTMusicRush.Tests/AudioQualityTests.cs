@@ -16,6 +16,7 @@ public sealed class AudioQualityTests
         var legacy = JsonSerializer.Deserialize<AppSettings>("{\"quality\":192}", LibraryStore.JsonOptions)!;
         Assert.True(legacy.BestQuality);
         Assert.True(legacy.AutoPaste);
+        Assert.Equal(2, legacy.MaxConcurrentDownloads);
         Assert.False(new DownloadJob().BestQuality);
     }
 

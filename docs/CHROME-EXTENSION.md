@@ -34,7 +34,7 @@ Referências: [Native Messaging](https://developer.chrome.com/docs/extensions/de
 ## Testar
 
 ```powershell
-node --test extensions/tests/messages.test.mjs
+node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs
 npm ci --prefix extensions
 ./extensions/node_modules/.bin/playwright install chromium --no-shell
 node extensions/tests/browser-check.mjs
@@ -43,3 +43,7 @@ node extensions/tests/browser-check.mjs
 O teste de navegador usa um perfil isolado do Chromium e uma página de teste com a estrutura do YouTube. Confere o botão, bloqueio de clique sintético, navegação interna, reinserção do player e remoção em páginas sem vídeo. Não modifica o perfil pessoal do Chrome. `YTMUSICRUSH_CHECK_LIVE=1` também confere o botão em um vídeo público na página real do YouTube, sem iniciar playback de mídia.
 
 Para conferir um download real pela extensão, inicie o executável publicado com `--verify-browser-bridge --output <pasta-absoluta>` em um ambiente de teste, registre o manifesto do host no navegador de teste e execute o teste com `YTMUSICRUSH_CHECK_DOWNLOAD=1`. Esse modo não usa o histórico normal do aplicativo e encerra após verificar o MP3 com ffprobe.
+
+## Diagnóstico de conexão
+
+A página da extensão distingue conector ausente, acesso recusado, falha ao iniciar e erro de comunicação. O botão **Copiar diagnóstico** inclui versões da extensão/app e o código da conexão. Falhas de fila do aplicativo são apresentadas como resposta do app, sem sugerir incorretamente um problema de instalação.

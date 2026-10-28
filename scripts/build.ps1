@@ -7,7 +7,7 @@ try {
     if (-not $SkipTests) { & $Dotnet test YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
     if (-not $SkipTests) {
         $nodePath = Join-Path $projectRoot 'bin\node.exe'; if (-not (Test-Path -LiteralPath $nodePath)) { $nodePath = 'node' }
-        & $nodePath --test extensions/tests/messages.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
+        & $nodePath --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
     }
     $publishPath = Join-Path $projectRoot ('artifacts\publish\' + $Runtime)
     & $Dotnet publish src/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
@@ -27,7 +27,7 @@ try {
     Copy-Item -Path (Join-Path $projectRoot 'extensions\chrome\*') -Destination $extensionPath -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'extensions\com.ytmusicrush.bridge.json') -Destination $publishPath -Force
     $releasePath = Join-Path $projectRoot 'artifacts\release'; New-Item -ItemType Directory -Path $releasePath -Force | Out-Null
-    $extensionZip = Join-Path $releasePath 'YTMusicRush-1.3.0-Chrome.zip'
+    $extensionZip = Join-Path $releasePath 'YTMusicRush-1.3.1-Chrome.zip'
     Compress-Archive -Path (Join-Path $extensionPath '*') -DestinationPath $extensionZip -Force
     if ($Installer) {
         if ($Runtime -ne 'win-x64') { throw 'O instalador desta entrega é Windows x64.' }
@@ -36,10 +36,10 @@ try {
         & $compiler /V2 /INPUTCHARSET UTF8 ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
         $releasePath = Join-Path $projectRoot 'artifacts\release'
-        $installerFile = Join-Path $releasePath 'YTMusicRush-1.3.0-win-x64-Setup.exe'
+        $installerFile = Join-Path $releasePath 'YTMusicRush-1.3.1-win-x64-Setup.exe'
         $hash = (Get-FileHash -LiteralPath $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $extensionHash = (Get-FileHash -LiteralPath $extensionZip -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.3.0-win-x64-Setup.exe' + [Environment]::NewLine + $extensionHash + '  YTMusicRush-1.3.0-Chrome.zip' + [Environment]::NewLine))
+        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.3.1-win-x64-Setup.exe' + [Environment]::NewLine + $extensionHash + '  YTMusicRush-1.3.1-Chrome.zip' + [Environment]::NewLine))
         Write-Output "Instalador: $installerFile"
     }
 } finally { Pop-Location }

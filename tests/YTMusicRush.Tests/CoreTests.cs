@@ -36,6 +36,8 @@ public sealed class CoreTests
     {
         var settings = new AppSettings { Quality = 999, Destination = "relative/path", Theme = "wrong" }; settings.Normalize();
         Assert.Equal(192, settings.Quality); Assert.Equal("dark", settings.Theme); Assert.True(Path.IsPathFullyQualified(settings.Destination));
+        settings.MaxConcurrentDownloads = 99; settings.Normalize(); Assert.Equal(2, settings.MaxConcurrentDownloads);
+        settings.MaxConcurrentDownloads = 8; settings.Normalize(); Assert.Equal(8, settings.MaxConcurrentDownloads);
     }
     [Fact]
     public async Task LegacyHistoryImportsOnceAndKeepsOriginalUntouched()

@@ -16,7 +16,7 @@ public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) 
     public void Refresh() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
 
-public sealed class MainViewModel : ObservableObject, IAsyncDisposable
+public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 {
     private LibraryStore? _store;
     private LibraryState _state = new();
@@ -59,6 +59,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public bool Is256 { get => !IsBest && DraftQuality == 256; set { if (value) DraftQuality = 256; } }
     public bool Is320 { get => !IsBest && DraftQuality == 320; set { if (value) DraftQuality = 320; } }
     public bool DraftAutoPaste { get => _draft.AutoPaste; set { _draft.AutoPaste = value; Raise(); } }
+    public IReadOnlyList<int> ConcurrentOptions { get; } = Enumerable.Range(1, 8).ToArray();
+    public int DraftConcurrent { get => _draft.MaxConcurrentDownloads; set { _draft.MaxConcurrentDownloads = value; Raise(); } }
+    public string ParallelHint => $"✓  Suas músicas ficam salvas no seu computador. Até {Settings.MaxConcurrentDownloads} download(s) ao mesmo tempo.";
     public bool DraftNotifications { get => _draft.Notifications; set { _draft.Notifications = value; Raise(); } }
     public bool DraftHistory { get => _draft.History; set { _draft.History = value; Raise(); } }
     public bool DraftDark { get => _draft.Theme == "dark"; set { if (value) { _draft.Theme = "dark"; Raise(); Raise(nameof(DraftLight)); } } }
@@ -124,14 +127,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _state = await _store.LoadAsync();
         RecoveredCount = _store.RecoveredCount;
         var tools = ToolPaths.Locate(toolDirectory);
+        _tools = tools;
         _queue = new(tools, Settings, _state.Jobs, processRunner);
         _queue.Changed += () => Dispatcher.UIThread.Post(() => { if (!_disposed) ScheduleSave(SyncJobs()); });
         _queue.Completed += job => Dispatcher.UIThread.Post(() => { ShowToast($"{job.Title} está pronta para ouvir."); if (Settings.Notifications) DownloadCompleted?.Invoke(job); });
-        _queue.Diagnostic += (id, error) => { try { var clean = System.Text.RegularExpressions.Regex.Replace(error, @"https?://\S+", "[endereço omitido]"); File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{clean}\n"); } catch (IOException) { } };
+        _queue.Diagnostic += (id, error) => { try { File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{DownloadErrors.Sanitize(error)}\n"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } };
         SyncJobs(); ApplyTheme(); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
-        var health = await ToolHealthCheck.CheckAsync(tools);
-        ToolVersion = health.Version; IsReady = health.Ready; IsCheckingTools = false;
-        HealthText = health.Ready ? "Tudo pronto para o play" : "Confira as ferramentas de áudio"; Raise(nameof(ToolVersion));
+        await RefreshToolsCoreAsync();
         if (_store.ImportedThisLoad) ShowToast("Sua coleção e suas preferências vieram junto. Bem-vindo ao YTMusicRush.");
     }
     public async Task SubmitAsync()
@@ -149,10 +151,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (_disposed || !IsReady || _queue is null) return new(false, "O aplicativo ainda não está pronto. Aguarde e tente novamente.");
         try
         {
-            var count = await _queue.EnqueueAsync(video, token: token);
+            var result = await _queue.EnqueueDetailedAsync(video, token: token);
             Filter = "all"; SyncJobs(); await SaveAsync();
-            var message = count > 0 ? "Música adicionada à fila do YTMusicRush." : "Essa música já está na fila ou a fila está cheia.";
-            ShowToast(message); return new(true, message);
+            var message = result.Added > 0 ? "Música adicionada à fila do YTMusicRush." : result.Message;
+            ShowToast(message); return new(result.Added > 0 || result.Duplicates > 0, message);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException) { return new(false, "Não foi possível confirmar o pedido. Confira a fila do aplicativo."); }
     }
@@ -160,7 +162,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_queue is null || IsAdding) return;
         IsAdding = true; InputError = ""; Playlist = null;
-        try { var count = await _queue.EnqueueAsync(playlist ? parsed.Url : parsed.VideoUrl!, playlist); if (count > 0) Url = ""; ShowToast(count == 0 ? "Essa música já está na fila." : count == 1 ? "Tudo certo. Sua música entrou na fila." : $"{count} músicas adicionadas. Até 100 itens por playlist."); }
+        try { var result = await _queue.EnqueueDetailedAsync(playlist ? parsed.Url : parsed.VideoUrl!, playlist); if (result.Added > 0) Url = ""; ShowToast(result.Message, result.Full > 0); }
         finally { IsAdding = false; }
     }
     public async Task PasteAsync(string? text)
@@ -169,7 +171,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (Settings.AutoPaste && YouTubeLink.Parse(Url) is not null) await SubmitAsync();
     }
     public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
-    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
+    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
     public async Task SaveSettingsAsync()
     {
         _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);
@@ -178,6 +180,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         try { await SaveAsync(); }
         catch { _state.Settings = previous; if (_queue is not null) _queue.Settings = previous.Copy(); throw; }
         ApplyTheme(); IsSettingsOpen = false; Raise(nameof(Settings)); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
+        Raise(nameof(ParallelHint));
         ShowToast("Tudo salvo. Agora está do seu jeito.");
     }
     private void ApplyTheme() { if (Application.Current is { } app) app.RequestedThemeVariant = Settings.Theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark; }
@@ -211,6 +214,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool SyncJobs()
     {
         if (_queue is null) return false;
+        RefreshToolActions();
         var snapshots = _queue.Snapshot;
         var checkpoint = Jobs.Count != snapshots.Count || snapshots.Where((job, index) => Jobs[index].Id != job.Id || Jobs[index].Status != job.Status).Any();
         foreach (var existing in Jobs.Where(job => snapshots.All(item => item.Id != job.Id)).ToList()) Jobs.Remove(existing);
@@ -258,8 +262,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true; await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        await _toolShutdown.CancelAsync(); if (_toolTask is not null) { try { await _toolTask; } catch (OperationCanceledException) { } }
         if (_progressSave is not null) await _progressSave;
         if (_queue is not null) { await _queue.DisposeAsync(); await SaveAsync(); }
         _saveShutdown.Dispose(); _toastDelay?.Dispose();
+        _toolShutdown.Dispose(); _toolClient.Dispose();
     }
 }

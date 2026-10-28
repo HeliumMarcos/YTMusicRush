@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.0-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.1-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -14,13 +14,15 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é nece
 
 Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Em playlists, escolha a playlist inteira ou apenas a música do link.
 
-- Duas transferências simultâneas, com pausa, retomada, cancelamento e nova tentativa.
+- De 1 a 8 transferências simultâneas configuráveis (2 por padrão), com pausa, retomada, cancelamento e nova tentativa. Reduzir o limite preserva transferências já em andamento.
 - Vídeos, Shorts, links curtos, mobile, YouTube Music e playlists de até 100 itens.
 - **Melhor disponível → MP3** pré-selecionado: seleciona a melhor fonte de áudio oferecida pelo YouTube e converte para MP3 VBR de alta qualidade (`--audio-quality 0`). Os bitrates fixos de 128, 192, 256 e 320 kbps continuam disponíveis. A conversão não aumenta a qualidade da fonte nem estabelece equivalência exata entre codecs.
 - Codec, bitrate aproximado e frequência da fonte aparecem no item após a identificação. Arquivos do modo VBR têm `[VBR]` no nome para não reutilizar um MP3 antigo de bitrate fixo.
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
 - Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
 - Temas escuro e claro, feedback visual e notificações de conclusão.
+- **Configurações → Ferramentas e diagnóstico** mostra versões e falhas individuais de yt-dlp, FFmpeg, ffprobe e Node. Consulte a versão estável do yt-dlp e instale quando for mais nova; a troca exige fila em repouso e verifica origem, SHA-256 e execução. **Restaurar motor anterior** desfaz a última atualização verificada.
+- Menu **⋯** em cada música: abrir no YouTube, copiar link e copiar diagnóstico com dados de acesso omitidos. Falhas oferecem ações de recuperação; fila cheia é diferenciada de link duplicado.
 - Importação automática das preferências e do histórico da versão Electron anterior, sem mover seus MP3s.
 
 ## Botão Baixar MP3 no Chrome
@@ -63,6 +65,9 @@ Os workflows do GitHub verificam a solução e permitem gerar o instalador como 
 ## Dados e licenças
 
 O [plano de melhorias por etapas](docs/ROADMAP.md) acompanha a evolução do app. A versão 1.2.0 entrega a primeira etapa: identidade azul e correções de integridade da fila, thumbnails, duração e mensagens de erro.
+A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade configurável. A atualização do aplicativo por novas releases privadas, com download interno e fechamento pelo instalador, permanece planejada para a etapa 7. A consulta e atualização assistida de FFmpeg e ffprobe também foi reservada à etapa 7; nesta versão, são exibidas suas versões instaladas e seu estado.
+
+Ao atualizar, o instalador preserva atalhos existentes do menu Iniciar e da área de trabalho, mantendo caminho e metadados usados pelas fixações do Windows. Atalhos que já foram desafixados em versões anteriores precisam ser fixados novamente pelo usuário.
 
 Tarefas pendentes e falhas são preservadas independentemente do histórico de concluídos. O limite de 100 registros vale somente para o histórico; ao reabrir, downloads interrompidos voltam pausados e podem ser retomados pelo aviso na tela. “Limpar concluídos” mantém as falhas e os pendentes. O formato v3 de `library.json` lê os perfis anteriores automaticamente.
 

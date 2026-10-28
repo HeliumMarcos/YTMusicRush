@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel, bool initialize)
     {
         InitializeComponent(); _vm = viewModel; DataContext = viewModel;
+        _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen)) Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); });
@@ -91,6 +92,18 @@ public partial class MainWindow : Window
         catch { _vm.ShowToast("Use Ctrl+V para colar o link no campo.", true); }
     }
     private void OnFocusInput(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { UrlInput.Focus(); UrlInput.BringIntoView(); }
+    private DownloadJob? Track(object? sender) => (sender as Control)?.Tag is string id ? _vm.Jobs.FirstOrDefault(j => j.Id == id) : null;
+    private void OnTrackMenu(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (sender is Button button) button.ContextMenu?.Open(button); }
+    private void OnOpenTrackSource(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.OpenSource(job); }
+    private void OnRecoverTrack(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.Recover(job); }
+    private async Task CopyTextAsync(string text)
+    {
+        try { if (GetTopLevel(this)?.Clipboard is { } clipboard) { await clipboard.SetTextAsync(text); _vm.ShowToast("Copiado para a área de transferência."); } }
+        catch { _vm.ShowToast("Não foi possível copiar. Tente novamente.", true); }
+    }
+    private async void OnCopyTrackLink(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job && YouTubeLink.Parse(job.Url)?.VideoUrl is { } url) await CopyTextAsync(url); }
+    private async void OnCopyTrackDiagnostic(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) await CopyTextAsync(_vm.CreateDiagnostic(job)); }
+    private async void OnCopyToolDiagnostic(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => await CopyTextAsync(_vm.CreateDiagnostic());
     private void OnCloseBackdrop(object? sender, PointerPressedEventArgs args) => _vm.IsSettingsOpen = false;
     private async Task<BrowserReply> ReceiveBrowserRequestAsync(BrowserRequest request, CancellationToken token)
     {

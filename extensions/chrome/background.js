@@ -1,4 +1,5 @@
 import { authorizedMessage, isYouTubePage, videoUrl } from "./youtube.js";
+import { nativeFailure } from "./diagnostics.js";
 
 const host = "com.ytmusicrush.bridge";
 const helpUrl = chrome.runtime.getURL("options.html");
@@ -26,9 +27,9 @@ async function handleMessage(message, sender, respond) {
   const timeout = setTimeout(() => answer({ ok: false, message: "A confirmação demorou. Confira a fila do app antes de tentar novamente." }), 35000);
   chrome.runtime.sendNativeMessage(host, request, reply => {
     if (chrome.runtime.lastError) {
-      answer({ ok: false, message: "Instale ou atualize o YTMusicRush neste computador. Clique no ícone da extensão para ver as instruções." });
+      answer({ ok: false, ...nativeFailure(chrome.runtime.lastError.message) });
     } else if (typeof reply?.ok === "boolean" && typeof reply.message === "string") {
-      answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory });
+      answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory, code: reply.ok ? "CONNECTED" : "APP_REQUEST_REJECTED" });
     } else answer({ ok: false, message: "O aplicativo não confirmou o pedido. Confira a fila do YTMusicRush." });
   });
 }

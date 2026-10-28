@@ -24,6 +24,7 @@ public sealed class AppSettings
     public bool BestQuality { get; set; } = true;
     public string Destination { get; set; } = DefaultDestination;
     public bool AutoPaste { get; set; } = true;
+    public int MaxConcurrentDownloads { get; set; } = 2;
     public bool Notifications { get; set; } = true;
     public bool History { get; set; } = true;
     public string Theme { get; set; } = "dark";
@@ -32,6 +33,7 @@ public sealed class AppSettings
     public void Normalize()
     {
         if (Quality is not (128 or 192 or 256 or 320)) Quality = 192;
+        if (MaxConcurrentDownloads is < 1 or > 8) MaxConcurrentDownloads = 2;
         if (string.IsNullOrWhiteSpace(Destination) || !Path.IsPathFullyQualified(Destination)) Destination = DefaultDestination;
         if (Theme != "light") Theme = "dark";
     }
@@ -66,6 +68,9 @@ public sealed class DownloadJob : ObservableObject
     public string? FilePath { get; set; }
     private string? _error;
     public string? Error { get => _error; set { if (Set(ref _error, value)) Raise(nameof(HasError)); } }
+    public DownloadFailureKind FailureKind { get; set; }
+    public string? Diagnostic { get; set; }
+    [JsonIgnore] public string RecoveryLabel => FailureKind is DownloadFailureKind.DiskFull or DownloadFailureKind.AccessDenied ? "Ver pasta" : FailureKind is DownloadFailureKind.MissingTool or DownloadFailureKind.Forbidden or DownloadFailureKind.InvalidOutput ? "Ver ferramentas" : "Abrir no YouTube";
     [JsonIgnore] public bool IsActive => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Paused;
     [JsonIgnore] public bool IsBusy => Status is JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting;
     [JsonIgnore] public bool CanPause => IsBusy || Status == JobStatus.Queued;
@@ -85,13 +90,14 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); }
-    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error };
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); }
+    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {
         Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
         Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
         Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
+        FailureKind = source.FailureKind; Diagnostic = source.Diagnostic;
         BestQuality = source.BestQuality; SourceCodec = source.SourceCodec; SourceBitrate = source.SourceBitrate; SourceSampleRate = source.SourceSampleRate;
         RefreshMetadata();
     }
@@ -109,11 +115,20 @@ public sealed record ToolPaths(string Downloader, string Converter, string Probe
 {
     public static ToolPaths Locate(string directory)
     {
-        string Locate(string name) { var path = Path.Combine(directory, name + (OperatingSystem.IsWindows() ? ".exe" : "")); return File.Exists(path) ? path : name; }
+        string Locate(string name) => Path.GetFullPath(Path.Combine(directory, name + (OperatingSystem.IsWindows() ? ".exe" : "")));
         return new(Locate("yt-dlp"), Locate("ffmpeg"), Locate("ffprobe"), Locate("node"));
     }
 }
-public sealed record ToolHealth(bool Downloader, bool Converter, bool Runtime, string Version)
+public sealed record ToolDiagnostic(string Name, bool Ready, string Version, string Message)
 {
-    public bool Ready => Downloader && Converter && Runtime;
+    public string Summary => $"{Name} · {(Ready ? Version : Message)}";
+}
+public sealed record ToolHealth(IReadOnlyList<ToolDiagnostic> Tools)
+{
+    public bool Downloader => Tools.Any(t => t.Name == "yt-dlp" && t.Ready);
+    public bool Converter => Tools.Any(t => t.Name == "FFmpeg" && t.Ready);
+    public bool Probe => Tools.Any(t => t.Name == "ffprobe" && t.Ready);
+    public bool Runtime => Tools.Any(t => t.Name == "Node.js" && t.Ready);
+    public string Version => Tools.FirstOrDefault(t => t.Name == "yt-dlp")?.Version ?? "";
+    public bool Ready => Downloader && Converter && Probe && Runtime;
 }
