@@ -24,16 +24,17 @@ public partial class MainWindow : Window
     private Control? _lastMainFocus;
     private TextBox UrlInput => this.FindControl<TextBox>("UrlBox")!;
     private Border DragLayer => this.FindControl<Border>("DragOverlay")!;
-    public MainWindow() : this(new MainViewModel(), true) { }
-    public MainWindow(MainViewModel viewModel, bool initialize)
+    public MainWindow() : this(new MainViewModel(), true, Program.Arguments.Contains("--background")) { }
+    public MainWindow(MainViewModel viewModel, bool initialize, bool startInBackground = false)
     {
         InitializeComponent(); _vm = viewModel; DataContext = viewModel;
-        if (initialize && Program.Arguments.Contains("--background")) { ShowActivated = false; ShowInTaskbar = false; }
+        if (startInBackground) { ShowActivated = false; ShowInTaskbar = false; }
         AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, args) => { if (!_vm.IsSettingsOpen && args.Source is Control control) _lastMainFocus = control; });
         SizeChanged += (_, _) => ApplyAdaptiveLayout();
         PropertyChanged += (_, args) => { if (args.Property == WindowStateProperty) UpdateCaption(); };
-        Opened += (_, _) => { ApplyAdaptiveLayout(); UpdateCaption(); UrlInput.Focus(); if (initialize && Program.Arguments.Contains("--background")) Hide(); };
+        var firstOpen = true;
+        Opened += (_, _) => { ApplyAdaptiveLayout(); UpdateCaption(); UrlInput.Focus(); if (firstOpen) { firstOpen = false; if (startInBackground) Hide(); } };
         _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
@@ -49,8 +50,10 @@ public partial class MainWindow : Window
             WindowsNotifications.Show(this, notice.Title, notice.Message, notice.HasFailures);
         };
         _vm.InstallerStarted += () => Close();
+        var initializationStarted = false;
         if (initialize) Opened += async (_, _) =>
         {
+            if (initializationStarted) return; initializationStarted = true;
             var args = Program.Arguments;
             string? Argument(string name) { var at = Array.IndexOf(args, name); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; }
             var customData = Argument("--data-dir");

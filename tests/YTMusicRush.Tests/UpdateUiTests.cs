@@ -11,6 +11,12 @@ namespace YTMusicRush.Tests;
 [Collection("Avalonia UI")]
 public sealed class UpdateUiTests
 {
+    [AvaloniaFact]
+    public async Task BackgroundWindowHidesOnlyOnInitialOpen()
+    {
+        await using var vm = new MainViewModel(); var window = new MainWindow(vm, false, true); window.Show(); Dispatcher.UIThread.RunJobs();
+        Assert.False(window.IsVisible); window.Show(); Dispatcher.UIThread.RunJobs(); Assert.True(window.IsVisible); window.Close();
+    }
     [AvaloniaTheory]
     [InlineData(640, false)] [InlineData(1220, false)] [InlineData(640, true)] [InlineData(1220, true)]
     public async Task UpdateSettingsStayWithinWindowAndDoNotExpandMainCard(int width, bool light)
