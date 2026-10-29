@@ -119,7 +119,7 @@ public partial class MainWindow : Window
     }
     private void OnUrlKeyDown(object? sender, KeyEventArgs args)
     {
-        if (args.Key == Key.Enter) { _vm.Run(_vm.SubmitAsync); args.Handled = true; }
+        if (args.Key == Key.Enter && !args.KeyModifiers.HasFlag(KeyModifiers.Shift)) { _vm.Run(_vm.SubmitAsync); args.Handled = true; }
         if (args.Key == Key.V && args.KeyModifiers.HasFlag(KeyModifiers.Control)) _pasteRequested = true;
     }
     private void OnUrlTextChanged(object? sender, TextChangedEventArgs args)
@@ -136,6 +136,7 @@ public partial class MainWindow : Window
     private DownloadJob? Track(object? sender) => (sender as Control)?.Tag is string id ? _vm.Jobs.FirstOrDefault(j => j.Id == id) : null;
     private void OnTrackMenu(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (sender is Button button) button.ContextMenu?.Open(button); }
     private void OnOpenTrackSource(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.OpenSource(job); }
+    private void OnOpenTrackFile(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.OpenFile(job); }
     private void OnRecoverTrack(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.Recover(job); }
     private async Task CopyTextAsync(string text)
     {
@@ -168,6 +169,11 @@ public partial class MainWindow : Window
             if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path) _vm.DraftDestination = path;
         }
         catch { _vm.ShowToast("Não foi possível abrir o seletor de pastas.", true); }
+    }
+    private async void OnChooseQuickFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        try { var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Pasta para os próximos downloads", AllowMultiple = false }); if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path) await _vm.ChangeQuickPreferencesAsync(s => s.Destination = path); }
+        catch { _vm.ShowToast("Não foi possível alterar a pasta. Confira o acesso ao destino.", true); }
     }
     private DownloadJob? FindJob(object? sender) => (sender as Control)?.DataContext as DownloadJob;
     private void OnTrackAction(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (FindJob(sender) is { } job) _vm.Control(job); }

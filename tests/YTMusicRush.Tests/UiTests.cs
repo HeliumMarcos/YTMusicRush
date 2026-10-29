@@ -17,6 +17,10 @@ public static class TestAppBuilder
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<YTMusicRush.App.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont();
 }
 
+[CollectionDefinition("Avalonia UI", DisableParallelization = true)]
+public sealed class AvaloniaUiCollection;
+
+[Collection("Avalonia UI")]
 public sealed class UiTests
 {
     [AvaloniaFact]

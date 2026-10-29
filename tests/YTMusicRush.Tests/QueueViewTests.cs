@@ -14,6 +14,7 @@ using YTMusicRush.Core;
 
 namespace YTMusicRush.Tests;
 
+[Collection("Avalonia UI")]
 public sealed class QueueViewTests
 {
     private static void Render() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }

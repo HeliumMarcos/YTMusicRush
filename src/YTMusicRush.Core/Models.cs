@@ -28,14 +28,16 @@ public sealed class AppSettings
     public bool Notifications { get; set; } = true;
     public bool History { get; set; } = true;
     public string Theme { get; set; } = "dark";
+    public List<DownloadProfile> Profiles { get; set; } = [];
     public static string DefaultDestination => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) is { Length: > 0 } music ? music : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "YTMusicRush");
-    public AppSettings Copy() => (AppSettings)MemberwiseClone();
+    public AppSettings Copy() { var copy = (AppSettings)MemberwiseClone(); copy.Profiles = (Profiles ?? []).Select(p => p.Copy()).ToList(); return copy; }
     public void Normalize()
     {
         if (Quality is not (128 or 192 or 256 or 320)) Quality = 192;
         if (MaxConcurrentDownloads is < 1 or > 8) MaxConcurrentDownloads = 2;
         if (string.IsNullOrWhiteSpace(Destination) || !Path.IsPathFullyQualified(Destination)) Destination = DefaultDestination;
         if (Theme is not ("light" or "system")) Theme = "dark";
+        Profiles = (Profiles ?? []).Where(p => p is not null && Guid.TryParse(p.Id, out _) && Path.IsPathFullyQualified(p.Destination) && p.Quality is 128 or 192 or 256 or 320).DistinctBy(p => p.Id).TakeLast(6).ToList();
     }
 }
 
@@ -68,6 +70,10 @@ public sealed class DownloadJob : ObservableObject
     public double SourceBitrate { get; set; }
     public double SourceSampleRate { get; set; }
     public string Destination { get; set; } = "";
+    public string? RootDestination { get; set; }
+    public string? PlaylistId { get; set; }
+    public string? PlaylistTitle { get; set; }
+    public int OutputVersion { get; set; }
     public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public string? FilePath { get; set; }
     private string? _error;
@@ -103,13 +109,14 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string ProgressAccessibleName => $"Download: {Title}";
     [JsonIgnore] public string StatusAccessibleName => $"{Title}: {StatusText}";
     public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
-    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
+    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, RootDestination = RootDestination, PlaylistId = PlaylistId, PlaylistTitle = PlaylistTitle, OutputVersion = OutputVersion, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {
         var metadataChanged = Title != source.Title || Channel != source.Channel || Duration != source.Duration || Quality != source.Quality || BestQuality != source.BestQuality || SourceCodec != source.SourceCodec || SourceBitrate != source.SourceBitrate || SourceSampleRate != source.SourceSampleRate || FailureKind != source.FailureKind;
         Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
         Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
         Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
+        RootDestination = source.RootDestination; PlaylistId = source.PlaylistId; PlaylistTitle = source.PlaylistTitle; OutputVersion = source.OutputVersion;
         FailureKind = source.FailureKind; Diagnostic = source.Diagnostic;
         BestQuality = source.BestQuality; SourceCodec = source.SourceCodec; SourceBitrate = source.SourceBitrate; SourceSampleRate = source.SourceSampleRate;
         if (metadataChanged) RefreshMetadata();
@@ -121,6 +128,7 @@ public sealed class LibraryState
     public int Version { get; set; } = 3;
     public AppSettings Settings { get; set; } = new();
     public List<DownloadJob> Jobs { get; set; } = [];
+    public List<LibraryMedia> Media { get; set; } = [];
     public bool ImportedLegacy { get; set; }
 }
 

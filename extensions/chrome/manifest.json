@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YTMusicRush — Baixar MP3",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Adiciona um botão Baixar MP3 ao YouTube e envia a música ao aplicativo YTMusicRush instalado neste computador.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtvl5igfd8+KU2p2Dmfjn6HDiSlQCeivL+Wl+HVBCfR7IoWb6yHpsb4WmY0DSiILez3OXIUjKFW6DMSi+3voYuvqB3ZeBS6LALR28qQ1IVk1G5gnWcqTfz9gbsvN4gbb+hpKo1ZOpR39qYenCEIsbaoBA5B2u3Tw2ncnaewAuTTDHAGf3iR4LXcQfzMwZeameEh0+sYTUF/motmiFrqQ10gY/pnTopedWCufiWPDJ/eFXxTdZfLnaacuc+eAOb5tKYnhXWEmzLrg/7NPdWBQ2Y5EenpPzR/JqrKhHcWtdpPJnt/UrS6DUUkcX0doIyjg8v9XyXvA+Zp+V+aEktlQpfQIDAQAB",
   "permissions": ["nativeMessaging"],

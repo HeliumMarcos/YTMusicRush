@@ -35,6 +35,7 @@ public sealed class LibraryStore(string directory, string? legacyDirectory = nul
         var order = (stored.JobOrder ?? []).Distinct().Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
         var history = state.Settings.History ? all.Where(j => !IsPending(j)).TakeLast(100).Select(j => j.Id).ToHashSet() : [];
         state.Jobs = all.Where(j => IsPending(j) || history.Contains(j.Id)).OrderBy(j => order.GetValueOrDefault(j.Id, int.MaxValue)).ToList();
+        state.Media = (stored.Media ?? []).Concat(all.Select(LibraryMedia.FromJob).OfType<LibraryMedia>()).Where(m => Path.IsPathFullyQualified(m.Root) && YouTubeLink.Parse(m.Url)?.VideoUrl is not null && DownloadQueue.IsSafeOutput(m.Root, m.FilePath)).DistinctBy(m => m.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
         RecoveredCount = state.Jobs.Count(j => j.IsActive);
         foreach (var job in state.Jobs) { if (job.IsBusy || job.Status == JobStatus.Queued) job.Status = JobStatus.Paused; job.Speed = 0; job.Eta = 0; }
         if (import) { ImportedThisLoad = true; state.ImportedLegacy = true; await SaveAsync(state, token); }
@@ -48,7 +49,7 @@ public sealed class LibraryStore(string directory, string? legacyDirectory = nul
         var history = state.Settings.History ? jobs.Where(j => !IsPending(j)).TakeLast(100).ToList() : [];
         var retained = pending.Concat(history).Select(job => job.Id).ToHashSet();
         var content = JsonSerializer.Serialize(new StoredLibrary { Version = 3, Settings = state.Settings.Copy(), ImportedLegacy = state.ImportedLegacy,
-            PendingJobs = pending, HistoryJobs = history, JobOrder = jobs.Where(job => retained.Contains(job.Id)).Select(job => job.Id).ToList() }, JsonOptions);
+            PendingJobs = pending, HistoryJobs = history, Media = state.Media.Concat(jobs.Select(LibraryMedia.FromJob).OfType<LibraryMedia>()).DistinctBy(m => m.FilePath, StringComparer.OrdinalIgnoreCase).ToList(), JobOrder = jobs.Where(job => retained.Contains(job.Id)).Select(job => job.Id).ToList() }, JsonOptions);
         await _writeLock.WaitAsync(token);
         try
         {
@@ -69,5 +70,6 @@ public sealed class LibraryStore(string directory, string? legacyDirectory = nul
         public List<DownloadJob>? PendingJobs { get; set; }
         public List<DownloadJob>? HistoryJobs { get; set; }
         public List<string>? JobOrder { get; set; }
+        public List<LibraryMedia>? Media { get; set; }
     }
 }

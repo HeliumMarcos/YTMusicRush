@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private CancellationTokenSource? _toastDelay;
     private bool _disposed;
     private string _url = "";
-    public string Url { get => _url; set { if (Set(ref _url, value)) { InputError = ""; Playlist = null; DownloadCommand.Refresh(); } } }
+    public string Url { get => _url; set { if (Set(ref _url, value)) { CancelEntry(); InputError = ""; DownloadCommand.Refresh(); } } }
     private string _inputError = "";
     public string InputError { get => _inputError; set { if (Set(ref _inputError, value)) Raise(nameof(HasInputError)); } }
     public bool HasInputError => InputError.Length > 0;
@@ -34,9 +34,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool IsSettingsOpen { get => _isSettingsOpen; set { if (Set(ref _isSettingsOpen, value) && !value) ApplyTheme(); } }
     private bool _isAdding;
     public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
-    public string DownloadLabel => IsAdding ? "Preparando…" : "Baixar MP3";
+    public string DownloadLabel => IsAnalyzing ? "Analisando link…" : IsAdding ? "Preparando…" : HasEntryReview ? "Baixar seleção" : "Baixar MP3";
     private bool _isReady;
-    public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) { DownloadCommand.Refresh(); RefreshSelection(); } } }
+    public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) { DownloadCommand.Refresh(); PreviewCommand?.Refresh(); RaiseReview(); RefreshSelection(); } } }
     private bool _isCheckingTools = true;
     public bool IsCheckingTools { get => _isCheckingTools; private set { if (Set(ref _isCheckingTools, value)) Raise(nameof(HasToolProblem)); } }
     public bool HasToolProblem => !IsCheckingTools && !IsReady;
@@ -111,42 +111,37 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public MainViewModel()
     {
         InitializeQueueCommands();
-        DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && IsReady && !string.IsNullOrWhiteSpace(Url));
+        InitializeEntryCommands(); InitializeProfileCommands();
+        DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && !IsAnalyzing && IsReady && !string.IsNullOrWhiteSpace(Url) && (!HasEntryReview || CanEnqueueReview));
         OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
         SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); SetTheme(_draft.Theme); });
         ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme switch { "dark" => "light", "light" => "system", _ => "dark" }; ApplyTheme(); await SaveAsync(); }));
         OpenFolderCommand = new(() => OpenFolder());
         ClearCommand = new(ClearFinished);
         AllCommand = new(() => Filter = "all"); ActiveCommand = new(() => Filter = "active"); CompletedCommand = new(() => Filter = "completed");
-        OnlyTrackCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, false)); });
-        PlaylistCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, true)); });
-        CancelPlaylistCommand = new(() => Playlist = null);
+        OnlyTrackCommand = new(() => { if (YouTubeLink.Parse(Url)?.VideoUrl is { } video && _queue is not null) FinishEntry(_queue.EnqueueEntries([new(video, "Encontrando sua música…")], Settings)); });
+        PlaylistCommand = new(() => Run(() => InspectEntryAsync(true)));
+        CancelPlaylistCommand = new(CancelEntry);
         ResumeRecoveredCommand = new(() => { if (!IsReady || _queue is null) return; foreach (var job in _queue.Snapshot.Where(job => job.CanResume)) _queue.Control(job.Id, "resume"); RecoveredCount = 0; });
     }
-    public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory, IProcessRunner? processRunner = null)
+    public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory, IProcessRunner? processRunner = null, IProcessRunner? healthRunner = null)
     {
         _store = new(dataDirectory, legacyDirectory);
         _state = await _store.LoadAsync();
         RecoveredCount = _store.RecoveredCount;
         var tools = ToolPaths.Locate(toolDirectory);
         _tools = tools;
-        _queue = new(tools, Settings, _state.Jobs, processRunner);
+        _healthRunner = healthRunner;
+        _queue = new(tools, Settings, _state.Jobs, processRunner, media: _state.Media);
         _queue.Changed += OnQueueChanged;
         _queue.Completed += job => Dispatcher.UIThread.Post(() => QueueNotice(false));
         _queue.Failed += job => Dispatcher.UIThread.Post(() => QueueNotice(true));
         _queue.Diagnostic += (id, error) => { try { File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{DownloadErrors.Sanitize(error)}\n"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } };
-        SyncJobs(); ApplyTheme(); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
+        SyncJobs(); ApplyTheme(); RefreshQuickPreferences();
         await RefreshToolsCoreAsync();
         if (_store.ImportedThisLoad) ShowToast("Sua coleção e suas preferências vieram junto. Bem-vindo ao YTMusicRush.");
     }
-    public async Task SubmitAsync()
-    {
-        if (IsAdding || !IsReady) return;
-        var parsed = YouTubeLink.Parse(Url);
-        if (parsed is null) { InputError = "Link não reconhecido. Cole um link do YouTube."; return; }
-        if (parsed.IsPlaylist) { Playlist = parsed; return; }
-        await EnqueueAsync(parsed, false);
-    }
+    public Task SubmitAsync() => SubmitEntryAsync();
     public async Task<BrowserReply> ReceiveBrowserDownloadAsync(string url, CancellationToken token = default)
     {
         var video = YouTubeLink.Parse(url)?.VideoUrl;
@@ -157,21 +152,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             var result = await _queue.EnqueueDetailedAsync(video, token: token);
             Filter = "all"; SyncJobs(); await SaveAsync();
             var message = result.Added > 0 ? "Música adicionada à fila do YTMusicRush." : result.Message;
-            ShowToast(message); return new(result.Added > 0 || result.Duplicates > 0, message);
+            ShowToast(message); return new(result.Added > 0 || result.Duplicates > 0 || result.InLibrary > 0, message);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException) { return new(false, "Não foi possível confirmar o pedido. Confira a fila do aplicativo."); }
-    }
-    private async Task EnqueueAsync(YouTubeLink parsed, bool playlist)
-    {
-        if (_queue is null || IsAdding) return;
-        IsAdding = true; InputError = ""; Playlist = null;
-        try { var result = await _queue.EnqueueDetailedAsync(playlist ? parsed.Url : parsed.VideoUrl!, playlist); if (result.Added > 0) Url = ""; ShowToast(result.Message, result.Full > 0); }
-        finally { IsAdding = false; }
     }
     public async Task PasteAsync(string? text)
     {
         Url = text ?? "";
-        if (Settings.AutoPaste && YouTubeLink.Parse(Url) is not null) await SubmitAsync();
+        var current = Url; if (IsAnalyzing && _analysisTask is not null) await _analysisTask;
+        if (current != Url || _disposed) return;
+        if (Settings.AutoPaste && (YouTubeLink.Parse(Url) is not null || LinkBatch.Parse(Url).Entries.Count > 0)) await SubmitAsync();
     }
     public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
     private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); }
@@ -182,7 +172,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (_queue is not null) _queue.Settings = Settings.Copy();
         try { await SaveAsync(); }
         catch { _state.Settings = previous; if (_queue is not null) _queue.Settings = previous.Copy(); throw; }
-        ApplyTheme(); IsSettingsOpen = false; Raise(nameof(Settings)); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
+        ApplyTheme(); IsSettingsOpen = false; RefreshQuickPreferences();
         Raise(nameof(ParallelHint));
         ShowToast("Tudo salvo. Agora está do seu jeito.");
     }
@@ -255,7 +245,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private Task SaveAsync()
     {
         if (_store is null || _queue is null) return Task.CompletedTask;
-        _state.Jobs = _queue.Snapshot.ToList(); return _store.SaveAsync(_state);
+        _state.Jobs = _queue.Snapshot.ToList(); _state.Media = _queue.MediaSnapshot.ToList(); return _store.SaveAsync(_state);
     }
     public async void Run(Func<Task> operation) { try { await operation(); } catch (OperationCanceledException) { } catch (Exception ex) { ShowToast(ex.Message, true); } }
     public void ShowToast(string message, bool error = false)
@@ -264,10 +254,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         _toastDelay?.Cancel(); _toastDelay?.Dispose(); _toastDelay = new(); var token = _toastDelay.Token;
         _ = HideAsync(); async Task HideAsync() { try { await Task.Delay(error ? 6500 : 4500, token); Toast = ""; } catch (OperationCanceledException) { } }
     }
-    public async ValueTask DisposeAsync()
+    private Task? _disposeTask;
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    private async Task DisposeCoreAsync()
     {
         if (_disposed) return;
-        _disposed = true; await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        _disposed = true; CancelEntry(); await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        if (_analysisTask is not null) await _analysisTask;
         if (_noticeTask is not null) await _noticeTask;
         await _toolShutdown.CancelAsync(); if (_toolTask is not null) { try { await _toolTask; } catch (OperationCanceledException) { } }
         if (_progressSave is not null) await _progressSave;

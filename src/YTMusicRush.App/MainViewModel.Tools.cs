@@ -7,6 +7,7 @@ namespace YTMusicRush.App;
 public sealed partial class MainViewModel
 {
     private ToolPaths? _tools;
+    private IProcessRunner? _healthRunner;
     private readonly HttpClient _toolClient = new() { Timeout = TimeSpan.FromMinutes(2) };
     private readonly CancellationTokenSource _toolShutdown = new();
     private Task? _toolTask;
@@ -36,7 +37,7 @@ public sealed partial class MainViewModel
     private async Task RefreshToolsCoreAsync()
     {
         if (_tools is null || _disposed) return;
-        var health = await ToolHealthCheck.CheckAsync(_tools, _toolShutdown.Token);
+        var health = await ToolHealthCheck.CheckAsync(_tools, _toolShutdown.Token, _healthRunner);
         ToolDiagnostics.Clear(); foreach (var item in health.Tools) ToolDiagnostics.Add(item);
         ToolVersion = health.Version; IsReady = health.Ready; IsCheckingTools = false;
         HealthText = health.Ready ? "Tudo pronto para o play" : "Confira Configurações → Ferramentas";

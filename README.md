@@ -6,16 +6,22 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.3-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.4-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
 ## Usar
 
-Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Em playlists, escolha a playlist inteira ou apenas a música do link.
+Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Playlists abrem uma seleção de até 100 faixas; marque as desejadas e use **Baixar seleção**. Quando o link contém também um vídeo, **Só esta música** baixa o vídeo avulso.
+
+Novos downloads ficam em `Pasta escolhida/AAAA-MM-DD/`. Playlists recebem outra subpasta, `Nome da playlist [identificador]/`, para separar listas com nomes iguais. A data é fixada ao adicionar o lote; pausa, retomada e reinício preservam esse destino. Arquivos e tarefas antigos permanecem nas pastas anteriores.
 
 - De 1 a 8 transferências simultâneas configuráveis (2 por padrão), com pausa, retomada, cancelamento e nova tentativa. Reduzir o limite preserva transferências já em andamento.
 - Vídeos, Shorts, links curtos, mobile, YouTube Music e playlists de até 100 itens.
+- Cole até 100 links de vídeos, um por linha, para adicionar um lote. Enter confirma; Shift+Enter acrescenta uma linha. O resultado informa adicionados, duplicatas, links inválidos e fila cheia. Playlists dentro de lotes são ignoradas com aviso; cole cada playlist separadamente para escolher as faixas.
+- **Prévia** consulta título, artista, duração e miniatura sem iniciar o download. A análise pode ser cancelada, e trocar o link descarta o resultado anterior. O fluxo de colar e baixar um vídeo continua direto.
+- Clique na qualidade no cartão para escolher o bitrate ou salvar um dos seis perfis rápidos de qualidade/pasta. O botão da pasta altera o destino dos próximos downloads diretamente; as tarefas já existentes mantêm suas escolhas.
+- O índice da biblioteca evita repetir arquivos conhecidos que ainda existem, considerando vídeo, qualidade, pasta base e playlist. Permanece independente dos últimos 100 itens de histórico; não varre arquivos antigos sem registro. Playlists distintas podem receber cópias independentes da mesma música. Apagar ou mover o arquivo permite baixá-lo novamente.
 - **Melhor disponível → MP3** pré-selecionado: seleciona a melhor fonte de áudio oferecida pelo YouTube e converte para MP3 VBR de alta qualidade (`--audio-quality 0`). Os bitrates fixos de 128, 192, 256 e 320 kbps continuam disponíveis. A conversão não aumenta a qualidade da fonte nem estabelece equivalência exata entre codecs.
 - Codec, bitrate aproximado e frequência da fonte aparecem no item após a identificação. Arquivos do modo VBR têm `[VBR]` no nome para não reutilizar um MP3 antigo de bitrate fixo.
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
@@ -26,7 +32,7 @@ Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por 
 - Temas Escuro, Claro e Seguir sistema, prévia imediata nas configurações, feedback visual e notificações de conclusão/falha agrupadas em janelas de 2,5 segundos. A preferência de notificações controla os avisos nativos; o feedback no app permanece visível.
 - Janela a partir de 640 px, mantendo a densidade compacta, com ícones vetoriais e barra de título alinhada. Ctrl+L foca o link; Ctrl+, abre configurações; Esc fecha o painel sem salvar; Tab/Shift+Tab percorrem os controles com foco visível.
 - **Configurações → Ferramentas e diagnóstico** mostra versões e falhas individuais de yt-dlp, FFmpeg, ffprobe e Node. Consulte a versão estável do yt-dlp e instale quando for mais nova; a troca exige fila em repouso e verifica origem, SHA-256 e execução. **Restaurar motor anterior** desfaz a última atualização verificada.
-- Menu **⋯** em cada música: abrir no YouTube, copiar link e copiar diagnóstico com dados de acesso omitidos. Falhas oferecem ações de recuperação; fila cheia é diferenciada de link duplicado.
+- Menu **⋯** em cada música: abrir o MP3 no aplicativo padrão, abrir no YouTube, copiar link e copiar diagnóstico com dados de acesso omitidos. Falhas oferecem ações de recuperação; fila cheia é diferenciada de link duplicado.
 - Importação automática das preferências e do histórico da versão Electron anterior, sem mover seus MP3s.
 
 ## Botão Baixar MP3 no Chrome
@@ -73,7 +79,9 @@ A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade co
 
 A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa 3. A revisão manual com NVDA continua pendente; a árvore nativa de UI Automation e os automation peers foram verificados.
 
-A versão 1.3.3 entrega a etapa 4: gestão da fila, ações em lote, pesquisa, ordenação, limpeza com desfazer e avisos agrupados, preservando as dimensões compactas. O ensaio automatizado com 1.000 registros verifica virtualização e seleção. Organização em subpastas por dia e por playlist continua planejada para a etapa 5.
+A versão 1.3.3 entrega a etapa 4: gestão da fila, ações em lote, pesquisa, ordenação, limpeza com desfazer e avisos agrupados, preservando as dimensões compactas. O ensaio automatizado com 1.000 registros verifica virtualização e seleção.
+
+A versão 1.3.4 entrega a etapa 5 descrita acima e unifica a aparência dos seletores de filtro, ordenação, qualidade e perfis nos temas claro e escuro, incluindo menus e foco. Não amplia o cabeçalho, o cartão principal ou as músicas. O índice de arquivos usado para deduplicação é preservado mesmo com o histórico desativado. O YouTube pode não informar antecipadamente a indisponibilidade de uma faixa; falhas posteriores continuam acionáveis na fila.
 
 Ao atualizar, o instalador preserva atalhos existentes do menu Iniciar e da área de trabalho, mantendo caminho e metadados usados pelas fixações do Windows. Atalhos que já foram desafixados em versões anteriores precisam ser fixados novamente pelo usuário.
 

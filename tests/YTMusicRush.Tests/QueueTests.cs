@@ -34,10 +34,11 @@ public sealed class QueueTests
     [Fact]
     public async Task ParsesProgressAndVerifiesMp3BeforeCompleting()
     {
-        using var temp = new TempDirectory(); var mp3 = Path.Combine(temp.Path, "test.mp3"); await File.WriteAllBytesAsync(mp3, [73, 68, 51, 0], TestContext.Current.CancellationToken);
+        using var temp = new TempDirectory();
         var runner = new CallbackRunner((executable, arguments, line) =>
         {
             if (executable == "ffprobe") return new(0, "{\"streams\":[{\"codec_name\":\"mp3\"}]}", "");
+            var destination = arguments[arguments.ToList().IndexOf("--paths") + 1]; Directory.CreateDirectory(destination); var mp3 = Path.Combine(destination, "test.mp3"); File.WriteAllBytes(mp3, [73, 68, 51, 0]);
             line?.Invoke("__META__{\"title\":\"Faixa\",\"channel\":\"Canal\",\"duration\":null,\"thumbnail\":\"https://evil.example/a.png\",\"sourceCodec\":\"opus\",\"sourceBitrate\":136.4,\"sourceSampleRate\":48000}");
             line?.Invoke("__PROGRESS__{\"downloaded\":500,\"total\":1000,\"speed\":null,\"eta\":null,\"status\":\"downloading\"}");
             line?.Invoke("__CONVERT__"); line?.Invoke("__FILE__" + System.Text.Json.JsonSerializer.Serialize(mp3));

@@ -2,11 +2,11 @@ using System.Text.Json;
 
 namespace YTMusicRush.Core;
 
-public sealed record EnqueueResult(int Added, int Duplicates, int Full)
+public sealed record EnqueueResult(int Added, int Duplicates, int Full, int InLibrary = 0, int Unavailable = 0, int Invalid = 0)
 {
-    public string Message => Added == 0 ? Full > 0 ? "A fila está cheia (100 pendentes). Conclua ou cancele tarefas antes de adicionar mais." : "Essa música já está na fila." : $"{Added} música(s) adicionada(s).{(Duplicates > 0 ? $" {Duplicates} já estava(m) na fila." : "")}{(Full > 0 ? $" {Full} não entrou(aram): fila cheia (100 pendentes)." : "")}";
+    public string Message => $"{Added} música(s) adicionada(s)." + (Duplicates > 0 ? $" {Duplicates} já está(ão) na fila." : "") + (InLibrary > 0 ? $" {InLibrary} já está(ão) na biblioteca." : "") + (Full > 0 ? $" {Full} ignorada(s): fila cheia (100 pendentes)." : "") + (Unavailable > 0 ? $" {Unavailable} indisponível(is)." : "") + (Invalid > 0 ? $" {Invalid} link(s) inválido(s)." : "");
 }
-public sealed class DownloadQueue : IAsyncDisposable
+public sealed partial class DownloadQueue : IAsyncDisposable
 {
     private readonly object _gate = new();
     private readonly List<DownloadJob> _jobs;
@@ -28,10 +28,11 @@ public sealed class DownloadQueue : IAsyncDisposable
     public event Action<DownloadJob>? Failed;
     public event Action<string, string>? Diagnostic;
     private sealed class RunSlot { public CancellationTokenSource Cancellation { get; } = new(); public Task Task { get; set; } = Task.CompletedTask; }
-    public DownloadQueue(ToolPaths tools, AppSettings settings, IEnumerable<DownloadJob>? jobs = null, IProcessRunner? runner = null)
+    public DownloadQueue(ToolPaths tools, AppSettings settings, IEnumerable<DownloadJob>? jobs = null, IProcessRunner? runner = null, TimeProvider? timeProvider = null, IEnumerable<LibraryMedia>? media = null)
     {
         _tools = tools; _settings = settings.Copy(); _settings.Normalize(); _runner = runner ?? new ProcessRunner(); _jobs = jobs?.Select(j => j.Copy()).ToList() ?? [];
         foreach (var job in _jobs) if (job.IsBusy || job.Status == JobStatus.Queued) job.Status = JobStatus.Paused;
+        _clock = timeProvider ?? TimeProvider.System; _media = (media ?? []).Concat(_jobs.Select(LibraryMedia.FromJob).OfType<LibraryMedia>()).DistinctBy(m => m.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
     }
     public IReadOnlyList<DownloadJob> Snapshot { get { lock (_gate) return _jobs.Select(j => j.Copy()).ToList(); } }
     public int RunningCount { get { lock (_gate) return _running.Count; } }
@@ -54,49 +55,6 @@ public sealed class DownloadQueue : IAsyncDisposable
         public void Dispose() { if (Interlocked.Exchange(ref _disposed, 1) != 0) return; lock (queue._gate) queue._maintenance = false; queue.Pump(); }
     }
     public async Task<int> EnqueueAsync(string input, bool entirePlaylist = false, CancellationToken token = default) => (await EnqueueDetailedAsync(input, entirePlaylist, token)).Added;
-    public async Task<EnqueueResult> EnqueueDetailedAsync(string input, bool entirePlaylist = false, CancellationToken token = default)
-    {
-        var parsed = YouTubeLink.Parse(input) ?? throw new ArgumentException("Link não reconhecido. Cole um link do YouTube.");
-        List<(string Url, string? Title, string? Channel)> entries = [];
-        lock (_gate) { if (_closed) throw new InvalidOperationException("O aplicativo está sendo fechado."); if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); }
-        if (entirePlaylist)
-        {
-            if (!parsed.IsPlaylist) throw new ArgumentException("Este link não contém uma playlist.");
-            lock (_gate) { if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); if (_readingPlaylist) throw new InvalidOperationException("Aguarde a playlist atual ser preparada."); _readingPlaylist = true; }
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, _shutdown.Token); timeout.CancelAfter(TimeSpan.FromSeconds(60));
-                var result = await _runner.RunAsync(_tools.Downloader, ["--ignore-config", "--no-plugin-dirs", "--flat-playlist", "--dump-single-json", "--skip-download", "--playlist-end", "100", "--socket-timeout", "15", "--no-warnings", "--", parsed.Url], null, timeout.Token).ConfigureAwait(false);
-                if (result.ExitCode != 0) throw new IOException(DownloadErrors.Friendly(result.Error));
-                using var document = JsonDocument.Parse(result.Output);
-                if (document.RootElement.TryGetProperty("entries", out var values)) foreach (var entry in values.EnumerateArray())
-                {
-                    var link = YouTubeLink.Parse($"https://www.youtube.com/watch?v={Text(entry, "id")}");
-                    if (link?.VideoUrl is not null) entries.Add((link.VideoUrl, Text(entry, "title"), Text(entry, "channel") ?? Text(entry, "uploader")));
-                }
-                if (entries.Count == 0) throw new InvalidOperationException("A playlist está vazia ou não está disponível.");
-            }
-            finally { lock (_gate) _readingPlaylist = false; }
-        }
-        else entries.Add((parsed.VideoUrl ?? throw new ArgumentException("Escolha baixar a playlist inteira para este link."), null, null));
-        var added = 0; var duplicates = 0; var full = 0;
-        lock (_gate)
-        {
-            if (_closed) return new(0, 0, 0);
-            if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar.");
-            var active = _jobs.Where(j => j.IsActive).Select(j => j.Url).ToHashSet();
-            var settings = Settings.Copy(); settings.Normalize();
-            foreach (var entry in entries)
-            {
-                if (active.Contains(entry.Url)) { duplicates++; continue; }
-                if (active.Count >= 100) { full++; continue; }
-                active.Add(entry.Url);
-                _jobs.Add(new() { Url = entry.Url, Title = entry.Title ?? "Encontrando sua música…", Channel = entry.Channel ?? "YouTube", Quality = settings.Quality, BestQuality = settings.BestQuality, Destination = settings.Destination, Status = JobStatus.Queued }); added++;
-            }
-        }
-        Notify(); Pump(); return new(added, duplicates, full);
-    }
-
     private void Pump()
     {
         lock (_gate)
@@ -139,7 +97,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             using var media = JsonDocument.Parse(probe.Output);
             if (probe.ExitCode != 0 || !media.RootElement.TryGetProperty("streams", out var streams) || !streams.EnumerateArray().Any(stream => Text(stream, "codec_name") == "mp3")) throw new IOException("O arquivo gerado não é um MP3 válido.");
             token.ThrowIfCancellationRequested();
-            if (Update(job, () => { job.Status = JobStatus.Completed; job.Progress = 100; job.Speed = 0; job.Eta = 0; job.Error = null; }, token)) Completed?.Invoke(job.Copy());
+            if (Update(job, () => { job.Status = JobStatus.Completed; job.Progress = 100; job.Speed = 0; job.Eta = 0; job.Error = null; RememberMedia(job); }, token)) Completed?.Invoke(job.Copy());
         }
         catch (OperationCanceledException) { /* Explicit pause/cancel/close already set the state. */ }
         catch (Exception ex)
@@ -161,7 +119,7 @@ public sealed class DownloadQueue : IAsyncDisposable
 
     public IReadOnlyList<string> BuildArguments(DownloadJob job, string temporary)
     {
-        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3", "--audio-quality", job.BestQuality ? "0" : $"{job.Quality}K", "--embed-metadata", "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", job.BestQuality ? "%(title).160B [%(id)s] [VBR].%(ext)s" : "%(title).160B [%(id)s].%(ext)s", "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j,\"sourceCodec\":%(acodec)j,\"sourceBitrate\":%(abr)j,\"sourceSampleRate\":%(asr)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
+        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3", "--audio-quality", job.BestQuality ? "0" : $"{job.Quality}K", "--embed-metadata", "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", job.BestQuality ? "%(title).160B [%(id)s] [VBR].%(ext)s" : job.OutputVersion > 0 ? $"%(title).160B [%(id)s] [{job.Quality}k].%(ext)s" : "%(title).160B [%(id)s].%(ext)s", "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j,\"sourceCodec\":%(acodec)j,\"sourceBitrate\":%(abr)j,\"sourceSampleRate\":%(asr)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
         if (Path.IsPathFullyQualified(_tools.Converter)) { args.Add("--ffmpeg-location"); args.Add(Path.GetDirectoryName(_tools.Converter)!); }
         args.Add("--"); args.Add(job.Url); return args;
     }
@@ -215,7 +173,7 @@ public sealed class DownloadQueue : IAsyncDisposable
                 else if (action == "cancel" && job.Status is not (JobStatus.Completed or JobStatus.Cancelled)) { job.Status = JobStatus.Cancelled; job.Speed = 0; if (_running.TryGetValue(job.Id, out var slot)) slot.Cancellation.Cancel(); }
                 else if (action == "resume" && job.CanResume || action == "retry" && job.CanRetry)
                 {
-                    if (_jobs.Any(j => j.Id != job.Id && j.IsActive && j.Url == job.Url) || (!job.IsActive && _jobs.Count(j => j.IsActive) >= 100)) continue;
+                    if (_jobs.Any(j => j.Id != job.Id && j.IsActive && DownloadKey.For(j) == DownloadKey.For(job)) || (!job.IsActive && _jobs.Count(j => j.IsActive) >= 100)) continue;
                     job.Status = JobStatus.Queued; job.Error = null; job.Diagnostic = null; job.FailureKind = DownloadFailureKind.Unknown; job.FilePath = null;
                 }
                 else continue;

@@ -58,7 +58,7 @@ public sealed class QueueMaintenanceTests
     public async Task FullQueueIsDistinguishedFromDuplicateEvenWhenAtCapacity()
     {
         using var temp = new TempDirectory(); var jobs = Enumerable.Range(0, 100).Select(i => new DownloadJob { Url = "https://www.youtube.com/watch?v=" + i.ToString("D11"), Destination = temp.Path, Status = JobStatus.Paused });
-        await using var queue = new DownloadQueue(new("a", "b", "c", "d"), new(), jobs, new Blocking());
+        await using var queue = new DownloadQueue(new("a", "b", "c", "d"), new() { Destination = temp.Path, BestQuality = false }, jobs, new Blocking());
         var full = await queue.EnqueueDetailedAsync(Url(100), token: TestContext.Current.CancellationToken); Assert.Equal(1, full.Full); Assert.Equal(0, full.Duplicates); Assert.Contains("cheia", full.Message);
         var duplicate = await queue.EnqueueDetailedAsync(Url(1), token: TestContext.Current.CancellationToken); Assert.Equal(1, duplicate.Duplicates); Assert.Equal(0, duplicate.Full); Assert.Contains("já está", duplicate.Message);
     }

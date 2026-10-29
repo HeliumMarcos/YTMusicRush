@@ -16,6 +16,7 @@ using YTMusicRush.Core;
 
 namespace YTMusicRush.Tests;
 
+[Collection("Avalonia UI")]
 public sealed class AccessibilityTests
 {
     [AvaloniaFact]
