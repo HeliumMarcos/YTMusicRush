@@ -15,13 +15,15 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 
 Assinatura/certificado, eventual publicação na loja e etapa 8 adiados pelo proprietário para outra oportunidade. Correções do uso atual continuam independentes dessas expansões.
 
-## Correção de vídeo com playlist — versão 1.3.9 em preparação
+## Correção de vídeo com playlist — versão 1.3.9
 
 - Endereços que contêm vídeo e playlist agora apresentam **Vídeo ou playlist?** imediatamente, inclusive com **Colou, baixou** ativado, prévia e envio pelo Chrome. A pergunta precede a análise da lista e qualquer transferência. **Só este vídeo** usa o endereço avulso; **Playlist** consulta até 100 faixas e mantém a confirmação da seleção.
 - Preservado o vídeo de referência no endereço de playlists/Mixes. A consulta usa `--yes-playlist`; baixar o vídeo avulso remove a lista e continua com `--no-playlist`. Falha na consulta mantém a opção de escolher só o vídeo. Troca de link e cancelamento descartam a escolha anterior.
 - Extensão transmite e valida vídeo e playlist da URL atual da aba, inclusive troca de lista sem mudar o vídeo. Pedido misto abre o app para a escolha e mostra **Escolher no aplicativo**; vídeos avulsos permanecem em segundo plano. Uma entrada diferente em edição não é sobrescrita.
 - Cartão compacto, com foco na pergunta e cancelamento por Esc, conferido em 640/1220 DIPs, claro/escuro, sem ampliar os componentes existentes. Testes: 191 .NET locais e oito Node aprovados; Chromium confere o encaminhamento, navegação e posição. Consulta pública de metadados do link informado reconheceu **Mix - Music of Brazil**, com três faixas na amostra, sem baixar áudio. [Registro](validation/entry-1.3.9.json).
-- Instalador e release serão verificados antes da publicação; instalação manual pelo proprietário. As expansões adiadas permanecem adiadas.
+- [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40910762347): 190 testes .NET e um ensaio de ferramentas locais explicitamente ignorado (aprovado localmente), oito Node e Chromium. Extensão empacotada também conferida em Chromium; conector empacotado responde 1.3.9.
+- Instalador conferido por integridade, extração e SHA-256: 255 arquivos idênticos à publicação e nove arquivos do ZIP da extensão correspondentes. FFmpeg/ffprobe 9.0.2 extraídos conferidos por hash e execução. Os cinco arquivos comparados da instalação existente permaneceram iguais; nenhum instalador executado.
+- Instalador local: `artifacts/release/YTMusicRush-1.3.9-win-x64-Setup.exe`; [release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.9), com ZIP e SHA-256. Três assets remotos conferidos por tamanho e digest. Código distribuído: `f9367d399cce9ee0d34511ef6f5305e9d6b9065c`; SHA-256 do instalador: `24bf3c8724b10dd094741928db2397ecc04cf9dff4bfd4a8f8a033f0dbce5e58`. Instalação manual pelo proprietário; depois, recarregar a extensão e o YouTube. As expansões adiadas permanecem adiadas.
 
 ## Manutenção das ferramentas da etapa 7 — versão 1.3.8
 

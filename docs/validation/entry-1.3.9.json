@@ -39,5 +39,50 @@
     "passed": 191,
     "failed": 0
   },
-  "installerExecuted": false
+  "installerExecuted": false,
+  "package": {
+    "sourceCommit": "f9367d399cce9ee0d34511ef6f5305e9d6b9065c",
+    "extensionZipFilesMatch": 9,
+    "installerIntegrity": true,
+    "version": "1.3.9",
+    "installedApplicationUnchanged": true,
+    "mediaPairVersion": "9.0.2",
+    "installerExecuted": false,
+    "installerSha256": "24bf3c8724b10dd094741928db2397ecc04cf9dff4bfd4a8f8a033f0dbce5e58",
+    "publishedFilesMatch": 255,
+    "extractedPairHashesAndExecutionVerified": true
+  },
+  "packagedChromium": {
+    "extensionId": "fdjdjedbnfebocdbjfkpildhcmcobmjc",
+    "button": true,
+    "compactRightAlignedAboveVideo": true,
+    "gapPixels": 8,
+    "theaterMode": true,
+    "fullscreenHidden": true,
+    "untrustedClickIgnored": true,
+    "spaNavigation": true,
+    "spaDownloadForwarded": true,
+    "mixedLinksForwarded": true,
+    "sameVideoPlaylistChange": true,
+    "reinsertion": true,
+    "nonVideoRemoved": true,
+    "nativeDownloadRequested": false,
+    "liveYouTube": false
+  },
+  "packagedNativeVersion": "1.3.9",
+  "ci": {
+    "sourceCommit": "f9367d399cce9ee0d34511ef6f5305e9d6b9065c",
+    "skippedLocalAudioTools": 1,
+    "failed": 0,
+    "passed": 190,
+    "url": "https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40910762347"
+  },
+  "release": {
+    "isDraft": false,
+    "sourceCommit": "f9367d399cce9ee0d34511ef6f5305e9d6b9065c",
+    "url": "https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.9",
+    "assetsVerified": 3,
+    "sha256Matches": true,
+    "version": "1.3.9"
+  }
 }
