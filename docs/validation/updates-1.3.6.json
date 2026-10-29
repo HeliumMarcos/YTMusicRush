@@ -3,5 +3,43 @@
   "installerVerified": true,
   "mediaRelease": "9.0.2",
   "mediaPairInstalled": true,
-  "mediaRollbackHashesMatch": true
+  "mediaRollbackHashesMatch": true,
+  "localDotnetTestsPassed": 174,
+  "nodeTestsPassed": 7,
+  "chromiumFixturePassed": true,
+  "installedExtensionConnected": "1.3.6",
+  "installerResponsive": {
+    "scenario": "responsive",
+    "normalProfileValuesPreserved": true,
+    "startAppIdPreserved": true,
+    "elapsedSeconds": 7.7,
+    "shortcutHashesAndTimestampsPreserved": 3,
+    "reopened": true,
+    "oldProcessExited": true,
+    "pendingJobPreserved": true,
+    "version": "1.3.6"
+  },
+  "installerUnresponsive": {
+    "oldProcessExited": true,
+    "normalProfileValuesPreserved": true,
+    "scenario": "unresponsive",
+    "shortcutHashesAndTimestampsPreserved": 3,
+    "startAppIdPreserved": true,
+    "version": "1.3.6",
+    "elapsedSeconds": 24.0,
+    "pendingJobPreserved": true,
+    "reopened": true
+  },
+  "closedInstallFilesMatch": true,
+  "closedInstallProfileUnchanged": true,
+  "background": {
+    "existingInstanceShown": true,
+    "closedByLocalControl": true,
+    "backgroundStayedHidden": true
+  },
+  "release": {
+    "sha256Matches": true,
+    "targetCommit": "578f0aee03e5ed9a376d4e632c20b0d78e22dea8",
+    "assetsVerified": 3
+  }
 }
