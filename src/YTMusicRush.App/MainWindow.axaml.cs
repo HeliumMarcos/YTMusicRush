@@ -79,17 +79,21 @@ public partial class MainWindow : Window
     private void ApplyAdaptiveLayout()
     {
         var compact = ClientSize.Width < 800; var spacing = compact ? 16 : ClientSize.Width < 1000 ? 24 : 40;
-        this.FindControl<StackPanel>("MainContent")!.Margin = new(spacing, 0, spacing, 24);
+        this.FindControl<StackPanel>("MainContent")!.Margin = new(compact ? 16 : 48, 0, compact ? 16 : 48, 15);
         this.FindControl<Border>("Header")!.Margin = new(spacing, 0);
         this.FindControl<Border>("Footer")!.Margin = new(spacing, 0);
-        this.FindControl<Border>("DropCard")!.Padding = new(compact ? 16 : 24);
+        this.FindControl<Border>("DropCard")!.Padding = compact ? new(16, 16, 16, 0) : new(25, 24, 25, 0);
         this.FindControl<TextBlock>("IntroAside")!.IsVisible = ClientSize.Width >= 1000;
         this.FindControl<TextBlock>("BrandSubtitle")!.IsVisible = !compact;
         var entry = this.FindControl<Grid>("EntryGrid")!; entry.ColumnDefinitions = new(compact ? "*" : "*,180");
         var download = this.FindControl<Button>("DownloadButton")!; Grid.SetColumn(download, compact ? 0 : 1); Grid.SetRow(download, compact ? 1 : 0);
+        download.Margin = compact ? new(0, 8, 0, 0) : new(0);
         var filters = this.FindControl<Grid>("FiltersGrid")!; filters.ColumnDefinitions = new(compact ? "*" : "*,Auto");
         var clear = this.FindControl<Button>("ClearCompletedButton")!; Grid.SetColumn(clear, compact ? 0 : 1); Grid.SetRow(clear, compact ? 1 : 0);
-        this.FindControl<Border>("SettingsPanel")!.Width = Math.Min(460, Math.Max(0, ClientSize.Width - 24));
+        this.FindControl<Border>("SettingsPanel")!.Width = Math.Min(414, Math.Max(0, ClientSize.Width - 24));
+        this.FindControl<TextBlock>("HealthStatus")!.IsVisible = ClientSize.Width >= 1000;
+        var quick = this.FindControl<Grid>("QuickInfo")!; quick.ColumnDefinitions = new(compact ? "*" : "*,Auto");
+        var preferences = this.FindControl<StackPanel>("QualityActions")!; Grid.SetColumn(preferences, compact ? 0 : 1); Grid.SetRow(preferences, compact ? 1 : 0);
     }
     private void OnMinimize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState.Minimized;
     private void OnMaximize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;

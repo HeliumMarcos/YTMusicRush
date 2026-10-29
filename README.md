@@ -21,7 +21,7 @@ Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por 
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
 - Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
 - Temas Escuro, Claro e Seguir sistema, prévia imediata nas configurações, feedback visual e notificações de conclusão.
-- Janela a partir de 640 px, ícones vetoriais e barra de título alinhada. Ctrl+L foca o link; Ctrl+, abre configurações; Esc fecha o painel sem salvar; Tab/Shift+Tab percorrem os controles com foco visível.
+- Janela a partir de 640 px, mantendo a densidade compacta, com ícones vetoriais e barra de título alinhada. Ctrl+L foca o link; Ctrl+, abre configurações; Esc fecha o painel sem salvar; Tab/Shift+Tab percorrem os controles com foco visível.
 - **Configurações → Ferramentas e diagnóstico** mostra versões e falhas individuais de yt-dlp, FFmpeg, ffprobe e Node. Consulte a versão estável do yt-dlp e instale quando for mais nova; a troca exige fila em repouso e verifica origem, SHA-256 e execução. **Restaurar motor anterior** desfaz a última atualização verificada.
 - Menu **⋯** em cada música: abrir no YouTube, copiar link e copiar diagnóstico com dados de acesso omitidos. Falhas oferecem ações de recuperação; fila cheia é diferenciada de link duplicado.
 - Importação automática das preferências e do histórico da versão Electron anterior, sem mover seus MP3s.

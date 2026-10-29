@@ -5,8 +5,8 @@ Name "YTMusicRush"
 OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.3.2-win-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\YTMusicRush"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 16
+; Compress files independently: the bundled tools make a very large solid block.
+SetCompressor zlib
 SetDatablockOptimize on
 BrandingText "YTMusicRush · Seu som, no seu ritmo."
 VIProductVersion "1.3.2.0"

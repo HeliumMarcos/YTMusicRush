@@ -53,9 +53,9 @@ public sealed class AccessibilityTests
         var buttons = new[] { "MinimizeButton", "MaximizeButton", "CloseWindowButton" }.Select(n => window.FindControl<Button>(n)!).ToArray();
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(48, buttons[i].Bounds.Width); Assert.Equal(40, buttons[i].Bounds.Height);
+            Assert.Equal(40, buttons[i].Bounds.Width); Assert.Equal(32, buttons[i].Bounds.Height);
             var symbol = Assert.IsType<SymbolIcon>(buttons[i].Content); Assert.Equal(new Size(16, 16), symbol.Bounds.Size);
-            var center = symbol.TranslatePoint(new Point(8, 8), buttons[i]); Assert.NotNull(center); Assert.Equal(24, center.Value.X, 2); Assert.Equal(20, center.Value.Y, 2);
+            var center = symbol.TranslatePoint(new Point(8, 8), buttons[i]); Assert.NotNull(center); Assert.Equal(20, center.Value.X, 2); Assert.Equal(16, center.Value.Y, 2);
             if (i > 0) Assert.Equal(buttons[i - 1].Bounds.Right, buttons[i].Bounds.Left);
         }
         var url = window.FindControl<TextBox>("UrlBox")!; var download = window.FindControl<Button>("DownloadButton")!;
@@ -111,12 +111,25 @@ public sealed class AccessibilityTests
         vm.Jobs.Add(job); vm.VisibleJobs.Add(job); var window = new MainWindow(vm, false) { Width = 640 }; window.Show(); Render();
         var action = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TrackActionButton");
         Assert.Equal("Retomar: " + job.Title, ControlAutomationPeer.CreatePeerForElement(action)!.GetName());
-        Assert.Equal("Retomar: " + job.Title, AutomationProperties.GetName(action)); Assert.True(action.Bounds.Height >= 40);
+        Assert.Equal("Retomar: " + job.Title, AutomationProperties.GetName(action)); Assert.True(action.Bounds.Height >= 24);
         job.Status = JobStatus.Error; job.Error = "Sem conexão. Confira sua internet."; job.FailureKind = DownloadFailureKind.Network; job.RefreshMetadata(); Render();
         Assert.Equal("Tentar novamente: " + job.Title, ControlAutomationPeer.CreatePeerForElement(action)!.GetName()); Capture(window, "fila-erro-compacta");
         Assert.Equal("Não foi possível baixar", job.StatusText); Assert.Contains(job.Title, job.StatusAccessibleName);
         job.Status = JobStatus.Converting; Assert.True(job.IsProgressIndeterminate); Assert.Empty(job.ProgressText);
         job.Status = JobStatus.Downloading; job.Progress = 42; Assert.False(job.IsProgressIndeterminate); Assert.Equal("42%", job.ProgressText);
         window.Close();
+    }
+    [AvaloniaFact]
+    public async Task DesktopLayoutKeepsCompactDensity()
+    {
+        await using var vm = new MainViewModel(); var job = new DownloadJob { Title = "Música", Status = JobStatus.Paused };
+        vm.Jobs.Add(job); vm.VisibleJobs.Add(job); var window = new MainWindow(vm, false) { Width = 1220, Height = 960 }; window.Show(); Render();
+        Assert.Equal(32, window.FindControl<Grid>("TitleBar")!.Bounds.Height);
+        Assert.Equal(86, window.FindControl<Border>("Header")!.Bounds.Height);
+        Assert.True(window.FindControl<Border>("DropCard")!.Bounds.Height <= 192);
+        var action = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TrackActionButton");
+        var card = action.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("card")); Assert.True(card.Bounds.Height <= 104);
+        Assert.Equal(12, window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Música").FontSize);
+        Capture(window, "densidade-compacta"); window.Close();
     }
 }
