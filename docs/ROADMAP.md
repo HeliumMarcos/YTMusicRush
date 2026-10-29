@@ -15,11 +15,13 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 
 Assinatura/certificado, eventual publicação na loja e etapa 8 adiados pelo proprietário para outra oportunidade. Correções do uso atual continuam independentes dessas expansões.
 
-## Progresso no aviso de atualização — versão 1.3.10 em preparação
+## Progresso no aviso de atualização — versão 1.3.10
 
 - O aviso da tela principal mostra barra, porcentagem e **Cancelar download**, compartilhando os dados com as configurações. Indicação indeterminada enquanto aguarda resposta; a porcentagem acompanha os bytes recebidos. Ações de iniciar/adiar ficam ocultas durante a operação e retornam após cancelamento/falha. O aviso acompanha apenas a operação do aplicativo.
 - Reiniciar a tentativa zera o progresso e descarta callbacks de operações anteriores/canceladas. Layout compacto preservado nos temas claro/escuro e em 640/1220 DIPs. Ensaios usam fluxo HTTP controlado e instalador fictício; nenhuma instalação é executada neste computador.
-- Instalador e release em preparação. Expansões adiadas permanecem adiadas.
+- 195 testes .NET locais, incluindo ferramentas de áudio reais em loopback, e oito Node aprovados. [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40927618671): 194 testes .NET e um ensaio de ferramentas locais explicitamente ignorado (aprovado localmente), oito Node e Chromium. A extensão empacotada passou no Chromium e o conector responde 1.3.10. [Registro](validation/update-banner-1.3.10.json).
+- Instalador validado por integridade, extração e hashes dos 255 arquivos publicados; nove arquivos do ZIP correspondentes e FFmpeg/ffprobe 9.0.2 extraídos conferidos por hash/execução. Nenhum instalador executado; os cinco arquivos comparados da instalação existente mantiveram os hashes anteriores.
+- Instalador local: `artifacts/release/YTMusicRush-1.3.10-win-x64-Setup.exe`; [release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.10), com ZIP e SHA-256. Três assets remotos conferidos. Código do pacote: `d95f13fa55a53a48dd39df58cacc776e35c49d0f`; SHA-256 do instalador: `5f69eeded1d6d4cdea892c79731c40d65a84ac8f23c25f5942f5e8c07068f242`. Instalação manual pelo proprietário. Expansões adiadas permanecem adiadas.
 
 ## Correção de vídeo com playlist — versão 1.3.9
 

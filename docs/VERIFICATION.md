@@ -4,7 +4,9 @@ Windows x64, 28 de outubro de 2026.
 
 ## Atualização 1.3.10 — progresso no aviso da tela principal
 
-Barra, porcentagem e cancelamento no aviso de atualização, sincronizados com as configurações. Teste HTTP controlado aguarda antes dos primeiros bytes, transfere 25%, mantém a operação ativa ao trocar de painel e simula cancelamento/falha de rede. Confere retorno das ações, remoção do parcial, nova tentativa zerada e nenhuma chamada ao instalador. Layout conferido nos temas claro/escuro em 640/1220 DIPs, mantendo a densidade dos componentes. Instalador e release em preparação; instalação manual pelo proprietário.
+Barra, porcentagem e cancelamento no aviso de atualização, sincronizados com as configurações. Teste HTTP controlado aguarda antes dos primeiros bytes, transfere 25%, mantém a operação ativa ao trocar de painel e simula cancelamento/falha de rede. Confere largura da barra equivalente a 25%, retorno das ações, remoção do parcial, nova tentativa zerada e nenhuma chamada ao instalador. Layout conferido nos temas claro/escuro em 640/1220 DIPs, mantendo a densidade dos componentes.
+
+195 testes .NET locais, incluindo áudio com ferramentas reais, e oito Node aprovados. [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40927618671): 194 testes .NET e um ensaio de ferramentas locais explicitamente ignorado, aprovado localmente, oito Node e Chromium. Extensão empacotada aprovada em Chromium; conector responde 1.3.10. Instalador validado por integridade, extração e hashes dos 255 arquivos publicados; nove arquivos do ZIP correspondentes e par 9.0.2 extraído conferido por hash/execução. [Release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.10), com três assets remotos conferidos e código `d95f13fa55a53a48dd39df58cacc776e35c49d0f`. [Registro](validation/update-banner-1.3.10.json). Nenhum instalador executado; os cinco arquivos comparados da instalação existente mantiveram os hashes anteriores. Instalação manual pelo proprietário.
 
 ## Atualização 1.3.9 — escolha de vídeo ou playlist
 
