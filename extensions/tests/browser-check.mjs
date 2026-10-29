@@ -19,7 +19,7 @@ try {
     globalThis.nativeRequests = [];
     chrome.runtime.sendNativeMessage = (_host, request, callback) => {
       globalThis.nativeRequests.push(request);
-      callback({ ok: true, message: request.action === "ping" ? "YTMusicRush conectado." : "Música adicionada à fila do YTMusicRush.", version: "test" });
+      callback({ ok: true, message: request.action === "ping" ? "YTMusicRush conectado." : request.action === "show" ? "Fila aberta no YTMusicRush." : "Música adicionada à fila do YTMusicRush.", version: "test" });
     };
   });
   const page = await context.newPage();
@@ -61,6 +61,7 @@ try {
     const requests = await worker.evaluate(() => globalThis.nativeRequests.filter(request => request.action === "download"));
     assert.deepEqual(requests.map(request => request.url), ["https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://www.youtube.com/watch?v=BaW_jenozKc"]);
     await page.getByRole("button", { name: "Ver na fila", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent === "Fila aberta no YTMusicRush.");
     assert.equal(await worker.evaluate(() => globalThis.nativeRequests.some(request => request.action === "show")), true);
   }
   await page.evaluate(() => { history.pushState(null, "", "/watch?v=jNQXAC9IVRw"); document.dispatchEvent(new Event("yt-navigate-finish")); });
