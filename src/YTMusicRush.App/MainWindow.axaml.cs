@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private Point _gripPoint;
     private string? _gripId;
     private BrowserBridgeServer? _browserBridge;
+    private DesktopControl? _desktopControl;
     private Control? _settingsReturnFocus;
     private Control? _lastMainFocus;
     private TextBox UrlInput => this.FindControl<TextBox>("UrlBox")!;
@@ -27,11 +28,12 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel, bool initialize)
     {
         InitializeComponent(); _vm = viewModel; DataContext = viewModel;
+        if (initialize && Program.Arguments.Contains("--background")) { ShowActivated = false; ShowInTaskbar = false; }
         AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, args) => { if (!_vm.IsSettingsOpen && args.Source is Control control) _lastMainFocus = control; });
         SizeChanged += (_, _) => ApplyAdaptiveLayout();
         PropertyChanged += (_, args) => { if (args.Property == WindowStateProperty) UpdateCaption(); };
-        Opened += (_, _) => { ApplyAdaptiveLayout(); UpdateCaption(); UrlInput.Focus(); };
+        Opened += (_, _) => { ApplyAdaptiveLayout(); UpdateCaption(); UrlInput.Focus(); if (initialize && Program.Arguments.Contains("--background")) Hide(); };
         _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
@@ -46,6 +48,7 @@ public partial class MainWindow : Window
         {
             WindowsNotifications.Show(this, notice.Title, notice.Message, notice.HasFailures);
         };
+        _vm.InstallerStarted += () => Close();
         if (initialize) Opened += async (_, _) =>
         {
             var args = Program.Arguments;
@@ -56,11 +59,13 @@ public partial class MainWindow : Window
             try
             {
                 await _vm.InitializeAsync(AppPaths.ToolsDirectory, data, legacy);
+                _desktopControl = new DesktopControl(action => { Dispatcher.UIThread.Post(() => { if (action == "shutdown") Close(); else ShowQueue(); }); return Task.CompletedTask; }); _desktopControl.Start();
                 // Isolated UI test profiles never receive the user's browser requests.
                 if (customData is null)
                 {
                     _browserBridge = new BrowserBridgeServer(async (request, token) => await Dispatcher.UIThread.InvokeAsync(() => ReceiveBrowserRequestAsync(request, token)));
                     _browserBridge.Start();
+                    _vm.CheckUpdatesOnStartup();
                 }
             }
             catch (Exception ex) { _vm.ShowToast("Não foi possível abrir as preferências. " + ex.Message, true); }
@@ -105,7 +110,7 @@ public partial class MainWindow : Window
         if (_canClose) return;
         args.Cancel = true;
         if (_closing) return; _closing = true;
-        try { if (_browserBridge is not null) await _browserBridge.DisposeAsync(); await _vm.DisposeAsync(); }
+        try { if (_desktopControl is not null) await _desktopControl.DisposeAsync(); if (_browserBridge is not null) await _browserBridge.DisposeAsync(); await _vm.DisposeAsync(); }
         catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
         finally { _canClose = true; Close(); }
     }
@@ -151,10 +156,10 @@ public partial class MainWindow : Window
     {
         if (_closing) return new(false, "O aplicativo está fechando. Abra-o novamente.");
         if (request.Action == "ping") return new(true, "YTMusicRush conectado.");
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        if (request.Action == "show") { ShowQueue(); return new(true, "Fila aberta no YTMusicRush."); }
         return await _vm.ReceiveBrowserDownloadAsync(request.Url!, token);
     }
+    private void ShowQueue() { Show(); ShowInTaskbar = true; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }
     private void OnOpenChromeExtension(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "ChromeExtension");

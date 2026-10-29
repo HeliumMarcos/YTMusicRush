@@ -19,6 +19,8 @@ Manifest V3, botão isolado em Shadow DOM, observador de mudanças e navegação
 
 O host nativo é o próprio `YTMusicRush.exe`, em um modo sem janela reconhecido pela origem da extensão. Ele valida a origem e o formato da mensagem, abre o app quando necessário e envia o pedido por um named pipe restrito ao usuário atual. O app confirma a entrada na fila antes de a extensão mostrar sucesso. Pedidos repetidos com o mesmo identificador são reconhecidos. Não há servidor HTTP local, cookies, leitura de conta ou serviço remoto do YTMusicRush.
 
+Desde 1.3.6, adicionar pelo Chrome mantém o aplicativo em segundo plano, sem trazer sua janela para frente. Após a confirmação, **Ver na fila** abre a janela quando você quiser. O atalho do aplicativo também revela uma instância que já estava em segundo plano. Ao trocar de vídeo, o estado e a ação de visualizar a fila são reiniciados. Encerrar a janela encerra o aplicativo; um próximo clique na extensão o inicia novamente.
+
 Desde a versão 1.2.1, o service worker consulta a URL atual com `chrome.tabs.get` antes de validar o vídeo. Isso permite trocar de vídeo pelas recomendações sem recarregar a página; `sender.url` pode continuar apontando para o documento inicial. As permissões de host ficam restritas aos mesmos três endereços do YouTube declarados nos content scripts. Não há permissão para consultar endereços de outras páginas. Após atualizar, recarregue a extensão e a página do YouTube.
 
 - Host: `com.ytmusicrush.bridge`.

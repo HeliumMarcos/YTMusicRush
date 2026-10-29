@@ -1,6 +1,6 @@
 # Plano de melhorias — YTMusicRush
 
-Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes e instalador versionado. A etapa 1 foi entregue com integridade da fila e identidade azul. A etapa 2 foi concluída em 1.3.1; a etapa 3 está implementada em 1.3.2 com revisão manual de NVDA pendente; a etapa 4 foi concluída em 1.3.3; a etapa 5 foi concluída em 1.3.4; a etapa 6 foi concluída em 1.3.5; etapas 7 e 8 permanecem planejadas.
+Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes e instalador versionado. Etapas 1, 2, 4, 5 e 6 entregues; etapa 3 implementada com revisão manual de NVDA pendente. A etapa 7 está implementada para 1.3.6, em validação de instalação e distribuição. A etapa 8 continua opcional.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |
 |---|---|---|---|---|
@@ -10,8 +10,18 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 | 4 — Gestão e desempenho da fila | Média | Filtros de aguardando/baixando/pausados/falhas/concluídos; pesquisa e ordenação; seleção múltipla; pausar/retomar/repetir/remover em massa; desfazer limpeza; itens virtualizados e atualização por ID; resumo global de progresso e notificações de sucesso/falha agrupadas. | Centenas de itens sem bloquear a UI; seleção preservada em atualizações; ações em massa afetam apenas os itens escolhidos; benchmark de CPU/memória. | Concluída em 1.3.3 |
 | 5 — Entrada rápida, playlists e biblioteca | Média | Perfis rápidos de qualidade/destino no cartão; prévia opcional de metadados com cancelamento; estado “Analisando link…”; lote de URLs; seleção de faixas de playlist com contagem, limite e itens indisponíveis; organização automática em subpastas por dia e por nome da playlist; deduplicação da biblioteca; abrir arquivo. | Modo rápido continua curto; resultados antigos não substituem o link atual; contagens exatas de adicionados/ignorados; datas e playlists separadas, com destino preservado na retomada; não sobrescrever arquivos sem escolha explícita. | Concluída em 1.3.4 |
 | 6 — Áudio e metadados | Média | Preservar M4A/Opus original; MP3 continua padrão; capa, tags de título/artista/álbum, numeração de faixas e padrão de nomes; progresso de conversão/verificação separado e indeterminado quando não há total conhecido. | ffprobe valida cada formato; metadados verificados; qualidade informada sem prometer recuperar fidelidade inexistente na fonte. | Concluída em 1.3.5 |
-| 7 — Integração e distribuição | Média/Baixa | Adicionar pelo Chrome em segundo plano com “Ver na fila”; onboarding e estado de conexão; verificar app fechado/aberto/atualizado; instalação/atualização de extensão; aviso de novas releases do app, download e atualização dentro do app com fechamento pelo instalador; consulta e atualização assistida de FFmpeg/ffprobe em conjunto; preservação dos atalhos/fixações; assinatura de código quando houver certificado; avaliar publicação na loja e compatibilidade de políticas antes de prometer distribuição. | Testes de handoff e atualização preservam fila/perfil, inclusive app aberto e fechamento forçado; documentação de ativação clara; builds reproduzíveis e hashes publicados. | Planejada |
+| 7 — Integração e distribuição | Média/Baixa | Adicionar pelo Chrome em segundo plano com “Ver na fila”; onboarding e estado de conexão; verificar app fechado/aberto/atualizado; instalação/atualização de extensão; aviso de novas releases do app, download e atualização dentro do app com fechamento pelo instalador; consulta e atualização assistida de FFmpeg/ffprobe em conjunto; preservação dos atalhos/fixações; assinatura de código quando houver certificado; avaliar publicação na loja e compatibilidade de políticas antes de prometer distribuição. | Testes de handoff e atualização preservam fila/perfil, inclusive app aberto e fechamento forçado; documentação de ativação clara; builds reproduzíveis e hashes publicados. | Implementada em 1.3.6; validação/distribuição em curso |
 | 8 — Expansões opcionais | Baixa | Canais/coleções após consolidar lotes; avaliar navegador integrado somente se a extensão não atender ao fluxo; outros sistemas após validar ferramentas e empacotamento. | Necessidade demonstrada e escopo próprio; não aumentar o custo do fluxo principal sem benefício medido. | Planejada |
+
+## Etapa 7 — versão 1.3.6 em validação
+
+- Consulta de releases estáveis do repositório privado, aviso adiável, download interno e verificação de origem/tamanho/SHA-256 antes de iniciar o instalador. A fila continua trabalhando durante o download do pacote; é pausada e salva antes da instalação. O instalador identifica o processo da instalação, solicita encerramento e pode forçá-lo após o prazo, reabrindo ao concluir.
+- Acesso via sessão local do GitHub CLI ou token de leitura protegido pelo Windows para o usuário atual. Credenciais não acompanham app/extensão nem são enviadas aos hosts de redirecionamento. Consulta ao abrir vem ativada; pode ser desligada.
+- FFmpeg e ffprobe consultados/atualizados juntos a partir da distribuição estável Gyan, com hash e execução de ambos verificados. Troca exige fila parada; cópia anterior e registro de transação permitem restauração e recuperação de interrupções. Arquivos de backup inválidos/alterados são rejeitados antes de execução.
+- Chrome adiciona em segundo plano e oferece **Ver na fila** após confirmar o pedido. Abrir o atalho também revela uma instância existente. Versão centralizada em `Directory.Build.props` para app, rodapé, host, setup e extensão distribuída.
+- Validação já realizada: 172 testes .NET locais, incluindo áudio sintético com ferramentas reais, pacotes inválidos, autenticação, recuperação de transações, salvamento da fila antes de executar o instalador e layout compacto claro/escuro em 640/1220 DIPs. Sete testes Node e fixture Chromium aprovados. Consulta/download reais da release privada 1.3.5 validados; FFmpeg/ffprobe 9.0.2 instalados e revertidos em pasta isolada, com hashes anteriores idênticos. Os ensaios do instalador e a publicação ainda estão em curso.
+- [Guia de atualizações e avaliação da loja](UPDATES.md). Certificado de assinatura não disponível; assinatura permanece condicionada ao certificado. Distribuição local da extensão mantida após avaliação das políticas; publicação na loja exigirá preparação e revisão próprias.
+- Pendências após esta etapa: revisão manual com NVDA (etapa 3), certificado/publicação na loja quando viáveis e expansões opcionais (etapa 8).
 
 ## Entrega da etapa 6 — versão 1.3.5
 
@@ -96,7 +106,7 @@ Solicitação originalmente adicionada apenas ao planejamento; implementada na e
 
 ## Atualização do aplicativo por releases — etapa 7
 
-Solicitação adicional do proprietário; permanece planejada para a etapa 7, sem antecipar a implementação na etapa 2.
+Solicitação adicional do proprietário; implementada na etapa 7 (1.3.6), sem antecipar a implementação na etapa 2. Critérios e decisões preservados abaixo.
 
 - Consultar releases estáveis do repositório `HeliumMarcos/YTMusicRush`, comparar com a versão instalada e avisar dentro do app. Oferecer **Baixar e atualizar** e **Agora não**, com progresso de download e erros acionáveis.
 - Manter instaladores de cada entrega com incremento de revisão, por exemplo **1.3.0 → 1.3.1 → 1.3.2**, conforme preferência do proprietário. Centralizar a versão para evitar divergências entre app, extensão e nome do setup.
@@ -108,7 +118,7 @@ Solicitação adicional do proprietário; permanece planejada para a etapa 7, se
 
 - Exibir versões instaladas e disponíveis de FFmpeg e ffprobe, com consulta e botão de atualização apenas quando houver uma versão mais recente. O diagnóstico das versões instaladas já pertence à etapa 2.
 - Atualizar os dois executáveis como um conjunto da mesma distribuição oficial/confiável, conferindo origem, SHA-256, versão e execução de ambos; trocar apenas com fila em repouso e permitir restaurar o conjunto anterior se qualquer validação falhar.
-- Manter preferências, tarefas e arquivos; validar interrupção de rede, disco cheio, um dos executáveis inválido e rollback sem misturar versões. A implementação dessa atualização foi adiada por solicitação do proprietário.
+- Manter preferências, tarefas e arquivos; validar interrupção de rede, disco cheio, um dos executáveis inválido e rollback sem misturar versões. Implementada na etapa 7 (1.3.6), após o adiamento solicitado pelo proprietário.
 
 ## Validação e entrega de cada etapa
 

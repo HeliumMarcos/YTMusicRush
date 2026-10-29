@@ -2,6 +2,7 @@ param([string]$Configuration = 'Release', [string]$Runtime = 'win-x64', [switch]
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $Dotnet) { $localSdk = Join-Path $projectRoot 'work\tools\dotnet\dotnet.exe'; $Dotnet = if (Test-Path -LiteralPath $localSdk) { $localSdk } else { 'dotnet' } }
+$appVersion = ([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 Push-Location $projectRoot
 try {
     if (-not $SkipTests) { & $Dotnet test YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
@@ -26,20 +27,27 @@ try {
     New-Item -ItemType Directory -Path $extensionPath -Force | Out-Null
     Copy-Item -Path (Join-Path $projectRoot 'extensions\chrome\*') -Destination $extensionPath -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'extensions\com.ytmusicrush.bridge.json') -Destination $publishPath -Force
+    $extensionManifestPath = Join-Path $extensionPath 'manifest.json'
+    $extensionManifest = Get-Content -LiteralPath $extensionManifestPath -Raw | ConvertFrom-Json
+    $sourceExtensionVersion = $extensionManifest.version
+    $extensionManifest.version = $appVersion
+    [IO.File]::WriteAllText($extensionManifestPath, ($extensionManifest | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
+    $optionsHtml = Join-Path $extensionPath 'options.html'
+    [IO.File]::WriteAllText($optionsHtml, [IO.File]::ReadAllText($optionsHtml).Replace($sourceExtensionVersion, $appVersion), [Text.UTF8Encoding]::new($false))
     $releasePath = Join-Path $projectRoot 'artifacts\release'; New-Item -ItemType Directory -Path $releasePath -Force | Out-Null
-    $extensionZip = Join-Path $releasePath 'YTMusicRush-1.3.5-Chrome.zip'
+    $extensionZip = Join-Path $releasePath "YTMusicRush-$appVersion-Chrome.zip"
     Compress-Archive -Path (Join-Path $extensionPath '*') -DestinationPath $extensionZip -Force
     if ($Installer) {
         if ($Runtime -ne 'win-x64') { throw 'O instalador desta entrega é Windows x64.' }
         $compiler = Join-Path $projectRoot 'work\tools\nsis\makensis.exe'
         New-Item -ItemType Directory -Path (Join-Path $projectRoot 'artifacts\release') -Force | Out-Null
-        & $compiler /V2 /INPUTCHARSET UTF8 ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
+        & $compiler /V2 /INPUTCHARSET UTF8 ('/DAPP_VERSION=' + $appVersion) ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
         $releasePath = Join-Path $projectRoot 'artifacts\release'
-        $installerFile = Join-Path $releasePath 'YTMusicRush-1.3.5-win-x64-Setup.exe'
+        $installerFile = Join-Path $releasePath "YTMusicRush-$appVersion-win-x64-Setup.exe"
         $hash = (Get-FileHash -LiteralPath $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $extensionHash = (Get-FileHash -LiteralPath $extensionZip -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.3.5-win-x64-Setup.exe' + [Environment]::NewLine + $extensionHash + '  YTMusicRush-1.3.5-Chrome.zip' + [Environment]::NewLine))
+        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + "  YTMusicRush-$appVersion-win-x64-Setup.exe" + [Environment]::NewLine + $extensionHash + "  YTMusicRush-$appVersion-Chrome.zip" + [Environment]::NewLine))
         Write-Output "Instalador: $installerFile"
     }
 } finally { Pop-Location }

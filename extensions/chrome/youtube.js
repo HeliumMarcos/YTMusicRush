@@ -22,5 +22,5 @@ export function authorizedMessage(message, sender, extensionId, helpUrl, current
   // Trust its origin, then compare the request to the current URL read via tabs.get.
   const current = videoUrl(currentTabUrl);
   if (!current || !isYouTubePage(sender.url) || sender.frameId !== 0) return false;
-  return message.type === "OPEN_HELP" || (message.type === "DOWNLOAD" && videoUrl(message.url) === current && /^[a-f0-9-]{36}$/i.test(message.requestId ?? ""));
+  return message.type === "OPEN_HELP" || ((message.type === "SHOW_QUEUE" || message.type === "DOWNLOAD" && videoUrl(message.url) === current) && /^[a-f0-9-]{36}$/i.test(message.requestId ?? ""));
 }

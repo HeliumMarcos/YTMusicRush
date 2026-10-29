@@ -20,6 +20,7 @@ public static class BrowserIntegration
     public static BrowserRequest? Normalize(BrowserRequest request)
     {
         if (request.Action == "ping") return new("ping");
+        if (request.Action == "show" && Guid.TryParseExact(request.RequestId, "D", out var showId)) return new("show", RequestId: showId.ToString("D"));
         if (request.Action != "download" || !Guid.TryParseExact(request.RequestId, "D", out var id) || request.Url?.Length > 2048) return null;
         var video = YouTubeLink.Parse(request.Url)?.VideoUrl;
         return video is null ? null : new("download", video, id.ToString("D"));

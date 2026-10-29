@@ -17,7 +17,7 @@ public sealed partial class MainViewModel
     private string _engineMessage = "Verifique se há uma versão estável mais recente do yt-dlp.";
     public string EngineMessage { get => _engineMessage; private set => Set(ref _engineMessage, value); }
     public ObservableCollection<ToolDiagnostic> ToolDiagnostics { get; } = [];
-    public bool CanCheckTools => !IsToolOperation && _tools is not null;
+    public bool CanCheckTools => !IsToolOperation && !IsUpdateBusy && _tools is not null;
     public bool CanInstallEngine => CanCheckTools && _engineRelease is not null && ToolUpdater.IsNewer(_engineRelease.Version, ToolVersion) && _queue?.CanMaintain == true;
     public bool CanRollbackEngine => CanCheckTools && _tools is not null && ToolUpdater.HasRollback(_tools.Downloader) && _queue?.CanMaintain == true;
     public string EngineInstallLabel => _engineRelease is null ? "Atualizar yt-dlp" : $"Instalar {_engineRelease.Version}";
@@ -33,6 +33,7 @@ public sealed partial class MainViewModel
     {
         Raise(nameof(CanCheckTools)); Raise(nameof(CanInstallEngine)); Raise(nameof(CanRollbackEngine)); Raise(nameof(EngineInstallLabel)); Raise(nameof(InstalledEngineLabel)); Raise(nameof(AvailableEngineLabel));
         _checkTools?.Refresh(); _checkEngine?.Refresh(); _installEngine?.Refresh(); _rollbackEngine?.Refresh();
+        RefreshUpdateActions();
     }
     private async Task RefreshToolsCoreAsync()
     {

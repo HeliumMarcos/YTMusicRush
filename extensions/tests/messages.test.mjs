@@ -32,6 +32,13 @@ test("connection checks are limited to the extension help page", () => {
   assert.equal(authorizedMessage({ type: "PING" }, sender, extensionId, helpUrl), false);
   assert.equal(authorizedMessage(message, { id: extensionId, url: helpUrl }, extensionId, helpUrl), false);
 });
+test("show queue requires an authorized YouTube tab and a valid request id", () => {
+  const request = { type: "SHOW_QUEUE", requestId: message.requestId };
+  assert.ok(authorizedMessage(request, sender, extensionId, helpUrl, url));
+  assert.equal(authorizedMessage({ ...request, requestId: "bad" }, sender, extensionId, helpUrl, url), false);
+  assert.equal(authorizedMessage(request, { ...sender, url: helpUrl }, extensionId, helpUrl, url), false);
+  assert.equal(authorizedMessage(request, sender, extensionId, helpUrl, "https://example.com"), false);
+});
 test("normalizes Shorts and rejects unsafe URLs", () => {
   assert.equal(videoUrl("https://www.youtube.com/shorts/jNQXAC9IVRw"), url);
   for (const bad of ["https://www.youtube.com.evil.com/watch?v=jNQXAC9IVRw", "https://user@youtube.com/watch?v=jNQXAC9IVRw", "https://youtube.com:8000/watch?v=jNQXAC9IVRw", "javascript:alert(1)", "https://www.youtube.com/", "https://www.youtube.com/watch?v=bad"])

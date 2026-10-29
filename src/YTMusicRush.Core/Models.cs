@@ -32,6 +32,8 @@ public sealed class AppSettings
     public bool Notifications { get; set; } = true;
     public bool History { get; set; } = true;
     public string Theme { get; set; } = "dark";
+    public bool CheckAppUpdates { get; set; } = true;
+    public bool UseGitHubCli { get; set; } = true;
     public List<DownloadProfile> Profiles { get; set; } = [];
     public static string DefaultDestination => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) is { Length: > 0 } music ? music : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "YTMusicRush");
     public AppSettings Copy() { var copy = (AppSettings)MemberwiseClone(); copy.Profiles = (Profiles ?? []).Select(p => p.Copy()).ToList(); return copy; }

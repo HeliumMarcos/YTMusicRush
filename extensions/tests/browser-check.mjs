@@ -60,6 +60,8 @@ try {
     await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent.includes("adicionada à fila"));
     const requests = await worker.evaluate(() => globalThis.nativeRequests.filter(request => request.action === "download"));
     assert.deepEqual(requests.map(request => request.url), ["https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://www.youtube.com/watch?v=BaW_jenozKc"]);
+    await page.getByRole("button", { name: "Ver na fila", exact: true }).click();
+    assert.equal(await worker.evaluate(() => globalThis.nativeRequests.some(request => request.action === "show")), true);
   }
   await page.evaluate(() => { history.pushState(null, "", "/watch?v=jNQXAC9IVRw"); document.dispatchEvent(new Event("yt-navigate-finish")); });
   await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent === "");

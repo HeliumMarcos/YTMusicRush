@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.5-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.6-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -44,6 +44,14 @@ O instalador inclui a extensão. Abra **Configurações → Extensão do Chrome 
 
 A extensão é distribuída localmente, fora da Chrome Web Store. O clique usa as preferências salvas no aplicativo. Veja [instruções e funcionamento](docs/CHROME-EXTENSION.md).
 
+O download pela extensão acontece em segundo plano. **Ver na fila** abre o app após a confirmação, quando você desejar.
+
+## Atualizar
+
+Em **Configurações → Atualizações do YTMusicRush**, consulte e baixe novas versões sem sair do app. A consulta ao abrir vem ativada. Releases privadas usam sua sessão local do GitHub CLI ou um token de leitura protegido pelo Windows. O pacote é validado antes da execução; a fila é pausada e salva, o instalador fecha o app e o reabre após concluir.
+
+**Ferramentas e diagnóstico** também consulta e atualiza FFmpeg/ffprobe como um conjunto, com SHA-256, teste de execução e restauração do conjunto anterior. A manutenção exige fila pausada. Veja [acesso, recuperação e detalhes das atualizações](docs/UPDATES.md).
+
 ## Por que C#/.NET?
 
 O app coordena rede, processos e arquivos; o processamento de áudio já fica no FFmpeg. C#/.NET simplifica essa coordenação e os testes. Avalonia mantém uma base para outros sistemas sem usar um navegador embutido. Não é necessário criar uma camada própria C++. A análise completa está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -78,7 +86,7 @@ Os workflows do GitHub verificam a solução e permitem gerar o instalador como 
 ## Dados e licenças
 
 O [plano de melhorias por etapas](docs/ROADMAP.md) acompanha a evolução do app. A versão 1.2.0 entrega a primeira etapa: identidade azul e correções de integridade da fila, thumbnails, duração e mensagens de erro.
-A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade configurável. A atualização do aplicativo por novas releases privadas, com download interno e fechamento pelo instalador, permanece planejada para a etapa 7. A consulta e atualização assistida de FFmpeg e ffprobe também foi reservada à etapa 7; nesta versão, são exibidas suas versões instaladas e seu estado.
+A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade configurável. A versão 1.3.6 implementa a etapa 7: atualização interna por releases privadas, fechamento/reabertura pelo instalador, atualização conjunta de FFmpeg/ffprobe e integração do Chrome em segundo plano. Assinatura de código depende de certificado; a publicação na loja permanece uma possibilidade sujeita a preparação e revisão.
 
 A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa 3. A revisão manual com NVDA continua pendente; a árvore nativa de UI Automation e os automation peers foram verificados.
 

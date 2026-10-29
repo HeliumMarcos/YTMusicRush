@@ -10,13 +10,15 @@ internal static class Program
     public static int Main(string[] args)
     {
         Arguments = args;
+        if (args.Contains("--prepare-update")) { DesktopControl.SendAsync("shutdown").GetAwaiter().GetResult(); return 0; }
         if (args.FirstOrDefault()?.StartsWith("chrome-extension://", StringComparison.Ordinal) == true)
             return RunNativeHostAsync(args[0]).GetAwaiter().GetResult();
         if (args.Contains("--verify-download")) return Verification.RunAsync(args).GetAwaiter().GetResult();
         if (args.Contains("--verify-browser-bridge")) return Verification.RunBrowserBridgeAsync(args).GetAwaiter().GetResult();
         if (args.Contains("--verify-engine-update")) return Verification.VerifyEngineUpdateAsync(args).GetAwaiter().GetResult();
+        if (args.Contains("--verify-release-updates")) return Verification.VerifyReleasesAsync(args).GetAwaiter().GetResult();
         using var mutex = new Mutex(true, OperatingSystem.IsWindows() ? "Local\\YTMusicRush.Desktop" : "YTMusicRush.Desktop", out var created);
-        if (!created) return 0;
+        if (!created) { if (!args.Contains("--background")) DesktopControl.SendAsync("show").GetAwaiter().GetResult(); return 0; }
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); return 0; }
         catch (Exception ex)
         {
@@ -28,13 +30,26 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
     private static Task<int> RunNativeHostAsync(string origin) => BrowserNativeHost.RunAsync(origin, Console.OpenStandardInput(), Console.OpenStandardOutput(), async (request, token) =>
     {
-        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", "1.3.5", Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
-        return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory }), token: token);
+        if (request.Action == "ping") return new(true, "YTMusicRush conectado.", ProductVersion.Current, Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
+        return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory, Arguments = request.Action == "download" ? "--background" : "" }), token: token);
     });
 }
 
 internal static class Verification
 {
+    internal static async Task<int> VerifyReleasesAsync(string[] args)
+    {
+        var at = Array.IndexOf(args, "--output"); if (at < 0 || at + 1 >= args.Length || !Path.IsPathFullyQualified(args[at + 1])) return 2;
+        var output = args[at + 1]; Directory.CreateDirectory(output); var pairDirectory = Path.Combine(output, "pair"); if (Directory.Exists(pairDirectory)) return 2; Directory.CreateDirectory(pairDirectory);
+        using var client = ReleaseTransport.CreateClient(); var access = new GitHubCredentials(output); var app = new AppReleaseUpdater(new(client, token => access.GetAsync(true, token))); var release = await app.CheckAsync();
+        var installer = Path.Combine(output, release.Name); await app.DownloadAsync(release, installer, null); using (AppReleaseUpdater.OpenVerifiedInstaller(installer, release)) { }
+        var tools = ToolPaths.Locate(AppPaths.ToolsDirectory); File.Copy(tools.Converter, Path.Combine(pairDirectory, "ffmpeg.exe")); File.Copy(tools.Probe, Path.Combine(pairDirectory, "ffprobe.exe"));
+        string Hash(string file) { using var stream = File.OpenRead(file); return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)); }
+        var before = new[] { Hash(Path.Combine(pairDirectory, "ffmpeg.exe")), Hash(Path.Combine(pairDirectory, "ffprobe.exe")) };
+        var media = new MediaToolUpdater(new(client)); var latest = await media.CheckAsync(); await media.InstallAsync(pairDirectory, latest, null); await media.RollbackAsync(pairDirectory);
+        var restored = before.SequenceEqual(new[] { Hash(Path.Combine(pairDirectory, "ffmpeg.exe")), Hash(Path.Combine(pairDirectory, "ffprobe.exe")) });
+        await File.WriteAllTextAsync(Path.Combine(output, "verification.json"), System.Text.Json.JsonSerializer.Serialize(new { applicationRelease = release.Version, installerVerified = true, mediaRelease = latest.Version, mediaPairInstalled = true, mediaRollbackHashesMatch = restored }, LibraryStore.JsonOptions)); return restored ? 0 : 1;
+    }
     internal static async Task<int> VerifyEngineUpdateAsync(string[] args)
     {
         string? Argument(string name) { var index = Array.IndexOf(args, name); return index >= 0 && index + 1 < args.Length ? args[index + 1] : null; }

@@ -21,7 +21,7 @@ async function handleMessage(message, sender, respond) {
   if (message.type === "OPEN_HELP") {
     await chrome.runtime.openOptionsPage(); respond({ ok: true }); return;
   }
-  const request = message.type === "PING" ? { action: "ping" } : { action: "download", url: videoUrl(message.url), requestId: message.requestId };
+  const request = message.type === "PING" ? { action: "ping" } : message.type === "SHOW_QUEUE" ? { action: "show", requestId: message.requestId } : { action: "download", url: videoUrl(message.url), requestId: message.requestId };
   let answered = false;
   const answer = reply => { if (!answered) { answered = true; clearTimeout(timeout); respond(reply); } };
   const timeout = setTimeout(() => answer({ ok: false, message: "A confirmação demorou. Confira a fila do app antes de tentar novamente." }), 35000);

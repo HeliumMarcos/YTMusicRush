@@ -1,18 +1,23 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
+!include "WinMessages.nsh"
+!include "LogicLib.nsh"
+Var InstallerMutex
+Var RestartApp
 Name "YTMusicRush"
-OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-1.3.5-win-x64-Setup.exe"
+OutFile "${PROJECT_DIR}\artifacts\release\YTMusicRush-${APP_VERSION}-win-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\YTMusicRush"
 RequestExecutionLevel user
 ; Compress files independently: the bundled tools make a very large solid block.
 SetCompressor zlib
 SetDatablockOptimize on
 BrandingText "YTMusicRush · Seu som, no seu ritmo."
-VIProductVersion "1.3.5.0"
+VIProductVersion "${APP_VERSION}.0"
 VIAddVersionKey /LANG=1046 "ProductName" "YTMusicRush"
 VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do YTMusicRush"
-VIAddVersionKey /LANG=1046 "FileVersion" "1.3.5"
+VIAddVersionKey /LANG=1046 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1046 "LegalCopyright" "Copyright © 2026 HeliumMarcos"
 !define MUI_ICON "${PROJECT_DIR}\assets\icon.ico"
 !define MUI_UNICON "${PROJECT_DIR}\assets\icon.ico"
@@ -36,12 +41,66 @@ Function .onInit
     Abort
   ${EndIf}
   SetShellVarContext current
-  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\YTMusicRush.Desktop") p.r0'
-  StrCmp $0 0 ready
-  System::Call 'kernel32::CloseHandle(p r0)'
-  MessageBox MB_ICONEXCLAMATION "Feche o YTMusicRush antes de instalar ou atualizar."
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\YTMusicRush.Installer") p.s'
+  Pop $InstallerMutex
+  System::Call 'kernel32::GetLastError() i.r0'
+  StrCmp $0 183 0 +3
+  MessageBox MB_ICONEXCLAMATION "Outro instalador do YTMusicRush já está em execução." /SD IDOK
   Abort
-  ready:
+  StrCpy $RestartApp 0
+  ${GetParameters} $0
+  ${GetOptions} $0 "/RESTART" $1
+  IfErrors +2 0
+  StrCpy $RestartApp 1
+  Call CloseApplication
+FunctionEnd
+
+Function CloseApplication
+  StrCpy $7 0
+  check_running:
+  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\YTMusicRush.Desktop") p.r0'
+  StrCmp $0 0 app_closed
+  System::Call 'kernel32::CloseHandle(p r0)'
+  FindWindow $1 "" "YTMusicRush"
+  StrCmp $1 0 wait_window
+  System::Call 'user32::GetWindowThreadProcessId(p r1, *i .r2)'
+  System::Call 'kernel32::OpenProcess(i 0x101001, i 0, i r2) p.r3'
+  StrCmp $3 0 close_failed
+  StrCpy $5 ${NSIS_MAX_STRLEN}
+  System::Call 'kernel32::QueryFullProcessImageNameW(p r3, i 0, t .r4, *i r5) i.r6'
+  StrCmp $6 0 close_handle_failed
+  StrCmp $4 "$INSTDIR\YTMusicRush.exe" 0 close_handle_failed
+  StrCpy $RestartApp 1
+  ; WM_CLOSE invokes the application's durable queue shutdown, including older versions.
+  SendMessage $1 ${WM_CLOSE} 0 0 /TIMEOUT=3000
+  System::Call 'kernel32::WaitForSingleObject(p r3, i 15000) i.r0'
+  StrCmp $0 0 release_process
+  ; Only the process whose executable matched this installation may be terminated.
+  System::Call 'kernel32::TerminateProcess(p r3, i 0) i.r0'
+  StrCmp $0 0 close_handle_failed
+  System::Call 'kernel32::WaitForSingleObject(p r3, i 5000) i.r0'
+  StrCmp $0 0 0 close_handle_failed
+  release_process:
+  System::Call 'kernel32::CloseHandle(p r3)'
+  Goto app_closed
+  wait_window:
+  IntOp $7 $7 + 1
+  IntCmp $7 30 close_failed
+  Sleep 100
+  Goto check_running
+  close_handle_failed:
+  System::Call 'kernel32::CloseHandle(p r3)'
+  close_failed:
+  MessageBox MB_ICONSTOP "Não foi possível fechar esta instalação do YTMusicRush. Feche o aplicativo e tente novamente. Nenhum outro programa será encerrado." /SD IDOK
+  SetErrorLevel 2
+  Abort
+  app_closed:
+FunctionEnd
+
+Function .onInstSuccess
+  StrCmp $RestartApp 1 0 done
+  Exec '"$INSTDIR\YTMusicRush.exe"'
+  done:
 FunctionEnd
 
 Section "YTMusicRush (obrigatório)" MainSection
@@ -59,7 +118,7 @@ Section "YTMusicRush (obrigatório)" MainSection
   CreateShortcut "$SMPROGRAMS\YTMusicRush\Desinstalar YTMusicRush.lnk" "$INSTDIR\Uninstall.exe"
   uninstall_link_exists:
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayName" "YTMusicRush"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "1.3.5"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "Publisher" "HeliumMarcos"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'

@@ -108,10 +108,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public RelayCommand PlaylistCommand { get; }
     public RelayCommand CancelPlaylistCommand { get; }
     public RelayCommand ResumeRecoveredCommand { get; }
-    public MainViewModel()
+    public MainViewModel(HttpClient? releaseClient = null, Func<string, bool>? installerLauncher = null)
     {
+        _releaseClient = releaseClient ?? ReleaseTransport.CreateClient(); _installerLauncher = installerLauncher ?? LaunchVerifiedInstaller;
         InitializeQueueCommands();
-        InitializeEntryCommands(); InitializeProfileCommands();
+        InitializeEntryCommands(); InitializeProfileCommands(); InitializeUpdateCommands();
         DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && !IsAnalyzing && IsReady && !string.IsNullOrWhiteSpace(Url) && (!HasEntryReview || CanEnqueueReview));
         OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
         SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); SetTheme(_draft.Theme); });
@@ -127,10 +128,12 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task InitializeAsync(string toolDirectory, string dataDirectory, string? legacyDirectory, IProcessRunner? processRunner = null, IProcessRunner? healthRunner = null)
     {
         _store = new(dataDirectory, legacyDirectory);
+        _credentials = new GitHubCredentials(dataDirectory);
         _state = await _store.LoadAsync();
         RecoveredCount = _store.RecoveredCount;
         var tools = ToolPaths.Locate(toolDirectory);
         _tools = tools;
+        await new MediaToolUpdater(Transport(false)).RecoverAsync(Path.GetDirectoryName(tools.Converter)!, _saveShutdown.Token);
         _healthRunner = healthRunner;
         _queue = new(tools, Settings, _state.Jobs, processRunner, media: _state.Media);
         _queue.Changed += OnQueueChanged;
@@ -139,6 +142,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         _queue.Diagnostic += (id, error) => { try { File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{DownloadErrors.Sanitize(error)}\n"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } };
         SyncJobs(); ApplyTheme(); RefreshQuickPreferences();
         await RefreshToolsCoreAsync();
+        var pendingUpdate = Path.Combine(dataDirectory, "update-pending.json");
+        if (File.Exists(pendingUpdate))
+        {
+            try { using var pending = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(pendingUpdate)); var target = pending.RootElement.GetProperty("version").GetString() ?? ""; ShowToast(Version.TryParse(target, out var expected) && Version.Parse(AppVersion) >= expected ? $"YTMusicRush {AppVersion} instalado." : "A atualização anterior não foi concluída. Confira a versão e tente novamente."); File.Delete(pendingUpdate); }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException) { }
+        }
+        Raise(nameof(CredentialStatus)); Raise(nameof(AutoCheckUpdates)); Raise(nameof(UseGitHubCli));
         if (_store.ImportedThisLoad) ShowToast("Sua coleção e suas preferências vieram junto. Bem-vindo ao YTMusicRush.");
     }
     public Task SubmitAsync() => SubmitEntryAsync();
@@ -167,6 +177,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private void RefreshDraft() { foreach (var name in new[] { nameof(DraftFormat), nameof(DraftIsMp3), nameof(DraftCover), nameof(DraftNumberTracks), nameof(DraftNaming), nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); }
     public async Task SaveSettingsAsync()
     {
+        _draft.CheckAppUpdates = Settings.CheckAppUpdates; _draft.UseGitHubCli = Settings.UseGitHubCli;
         _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);
         var previous = _state.Settings; _state.Settings = _draft.Copy();
         if (_queue is not null) _queue.Settings = Settings.Copy();
@@ -260,6 +271,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true; CancelEntry(); await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        _updateCancellation?.Cancel(); if (_updateTask is not null) await _updateTask; _updateCancellation?.Dispose(); _releaseClient.Dispose(); AccessToken = "";
         if (_analysisTask is not null) await _analysisTask;
         if (_noticeTask is not null) await _noticeTask;
         await _toolShutdown.CancelAsync(); if (_toolTask is not null) { try { await _toolTask; } catch (OperationCanceledException) { } }
