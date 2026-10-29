@@ -87,7 +87,9 @@ public sealed class EntryUiTests
         Assert.Equal(originalDestination, vm.Jobs[0].Destination); Assert.Equal("256", vm.QuickQuality.Key); Assert.Single(vm.QuickProfiles);
         var window = new MainWindow(vm, false); window.Show(); Render(); var quick = window.FindControl<Button>("QuickPreferencesButton")!;
         quick.Flyout!.ShowAt(quick); Render(); var content = Assert.IsType<StackPanel>(Assert.IsType<Avalonia.Controls.Flyout>(quick.Flyout).Content);
-        var quality = content.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "QuickQualityBox"); Assert.Equal(vm.QuickQuality, quality.SelectedItem); quick.Flyout.Hide();
+        var quality = content.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "QuickQualityBox"); Assert.Equal(vm.QuickQuality, quality.SelectedItem);
+        var presenter = content.GetVisualAncestors().OfType<FlyoutPresenter>().Single();
+        Assert.True(window.TryFindResource("Surface", window.ActualThemeVariant, out var surface)); Assert.Equal(Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(surface).Color, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(presenter.Background).Color); quick.Flyout.Hide();
         Assert.True(window.FindControl<Border>("DropCard")!.Bounds.Height <= 192); window.Close(); await vm.DisposeAsync();
         var saved = await new LibraryStore(Path.Combine(temp.Path, "profile")).LoadAsync(TestContext.Current.CancellationToken); Assert.Equal(256, saved.Settings.Quality); Assert.Single(saved.Settings.Profiles); Assert.Equal(originalDestination, Assert.Single(saved.Jobs).Destination);
     }
