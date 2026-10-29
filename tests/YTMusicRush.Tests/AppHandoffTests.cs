@@ -35,4 +35,12 @@ public sealed class AppHandoffTests
         if (corrupt) { await Assert.ThrowsAsync<IOException>(() => vm.InstallAppUpdateAsync(TestContext.Current.CancellationToken)); Assert.Equal(0, launches); Assert.False(handoffSeen); }
         else { await vm.InstallAppUpdateAsync(TestContext.Current.CancellationToken); Assert.Equal(1, launches); Assert.True(handoffSeen); Assert.Equal(JobStatus.Paused, Assert.Single(vm.Jobs).Status); Assert.False(vm.IsReady); }
     }
+    [AvaloniaFact]
+    public async Task MalformedReleaseHasVisibleErrorAndReenablesChecking()
+    {
+        using var client = new HttpClient(new Handler(_ => Encoding.UTF8.GetBytes("{}")));
+        await using var vm = new MainViewModel(client); vm.CheckAppUpdateCommand.Execute(null);
+        for (var i = 0; i < 100 && vm.IsUpdateBusy; i++) { await Task.Delay(10, TestContext.Current.CancellationToken); Dispatcher.UIThread.RunJobs(); }
+        Assert.False(vm.IsUpdateBusy); Assert.Contains("Não foi possível", vm.AppUpdateMessage); Assert.True(vm.CheckAppUpdateCommand.CanExecute(null)); Assert.False(vm.CanInstallApp);
+    }
 }
