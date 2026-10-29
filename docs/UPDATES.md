@@ -20,6 +20,8 @@ Pause os downloads antes de atualizar/restaurar ferramentas. O app verifica o SH
 
 O instalador inclui as versões fixadas em `tools/manifest.json`; uma reinstalação completa pode repor essas versões. Consulte novamente as ferramentas após reinstalar. Arquivos de áudio existentes não são recodificados.
 
+A distribuição 1.3.8 inclui FFmpeg e ffprobe 9.0.2 do mesmo pacote Gyan. O cache de preparação do instalador segue a versão fixada no manifesto, com SHA-256 do ZIP e de cada executável verificados.
+
 ## Distribuição e versão
 
 `Directory.Build.props` define a versão do aplicativo. O build aplica essa mesma versão ao rodapé, host nativo, instalador, ZIP e manifesto/página de ativação da extensão distribuída. O manifesto no código-fonte serve de base para desenvolvimento; a cópia empacotada recebe a versão da entrega.

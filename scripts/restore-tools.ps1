@@ -19,9 +19,9 @@ $ffprobePath = Join-Path $toolsPath 'ffprobe.exe'
 $hasFfmpeg = (Test-Path -LiteralPath $ffmpegPath) -and (Test-Path -LiteralPath $ffprobePath)
 if ($hasFfmpeg) { $hasFfmpeg = (Get-FileHash -LiteralPath $ffmpegPath).Hash -eq $manifest.ffmpeg.ffmpegSha256 -and (Get-FileHash -LiteralPath $ffprobePath).Hash -eq $manifest.ffmpeg.ffprobeSha256 }
 if (-not $hasFfmpeg) {
-    $archive = Join-Path $cachePath 'ffmpeg-8.1.zip'
+    $archive = Join-Path $cachePath ("ffmpeg-$($manifest.ffmpeg.version).zip")
     Get-VerifiedFile $manifest.ffmpeg.url $archive $manifest.ffmpeg.archiveSha256
-    $extractPath = Join-Path $cachePath 'ffmpeg-8.1'
+    $extractPath = Join-Path $cachePath ("ffmpeg-$($manifest.ffmpeg.version)")
     Expand-Archive -LiteralPath $archive -DestinationPath $extractPath -Force
     $ffmpeg = Get-ChildItem -LiteralPath $extractPath -Filter ffmpeg.exe -Recurse -File | Select-Object -First 1
     $ffprobe = Get-ChildItem -LiteralPath $extractPath -Filter ffprobe.exe -Recurse -File | Select-Object -First 1

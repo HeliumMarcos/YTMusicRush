@@ -1,0 +1,44 @@
+[
+  {
+    "format": "mp3",
+    "verified": {
+      "codec": "mp3",
+      "sampleRate": 48000,
+      "title": "T\u00EDtulo de teste",
+      "artist": "Artista de teste",
+      "album": "Playlist: 100% \\ teste",
+      "track": "7",
+      "cover": true
+    },
+    "originalPacketsUnchanged": false,
+    "source": "synthetic-loopback-fixture"
+  },
+  {
+    "format": "m4a",
+    "verified": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "title": "T\u00EDtulo de teste",
+      "artist": "Artista de teste",
+      "album": "Playlist: 100% \\ teste",
+      "track": "7",
+      "cover": true
+    },
+    "originalPacketsUnchanged": true,
+    "source": "synthetic-loopback-fixture"
+  },
+  {
+    "format": "opus",
+    "verified": {
+      "codec": "opus",
+      "sampleRate": 48000,
+      "title": "T\u00EDtulo de teste",
+      "artist": "Artista de teste",
+      "album": "Playlist: 100% \\ teste",
+      "track": "7",
+      "cover": true
+    },
+    "originalPacketsUnchanged": true,
+    "source": "synthetic-loopback-fixture"
+  }
+]

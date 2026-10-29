@@ -1,0 +1,24 @@
+{
+  "archiveSha256": "759d0a9831c436a0eb331ad36f236c06cb04aaa0005da46571f0e9d3d9206f6b",
+  "sourceCommit": "946fcce07b6dcd0331c8cc609192aeff5e1924f8",
+  "restoreCacheIdempotent": true,
+  "previousBundledVersion": "8.1",
+  "bundledVersion": "9.0.2",
+  "release": "https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2",
+  "tools": [
+    {
+      "name": "ffmpeg.exe",
+      "version": "ffmpeg version 9.0.2-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "sha256": "589e50b766d251afdf181dd664d40bd94407e200b019989fd7468c7d118a28d0"
+    },
+    {
+      "name": "ffprobe.exe",
+      "version": "ffprobe version 9.0.2-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers",
+      "sha256": "02264dfa4f56baaa31e443ece8aa16d397f6b008200e7fd184d22b9009e75fd3"
+    }
+  ],
+  "date": "2026-10-29",
+  "appVersion": "1.3.8",
+  "installerExecuted": false,
+  "localDotnetTestsPassed": 181
+}
