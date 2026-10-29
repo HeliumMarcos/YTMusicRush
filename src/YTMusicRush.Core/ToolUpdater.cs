@@ -19,7 +19,7 @@ public sealed class ToolUpdater(HttpClient client, IProcessRunner? runner = null
     private async Task<byte[]> FetchAsync(Uri url, long limit, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.ParseAdd("YTMusicRush/1.3.1"); request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(url.Host == "api.github.com" ? "application/vnd.github+json" : "application/octet-stream"));
+        request.Headers.UserAgent.ParseAdd("YTMusicRush/1.3.2"); request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(url.Host == "api.github.com" ? "application/vnd.github+json" : "application/octet-stream"));
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         var final = response.RequestMessage?.RequestUri ?? url;

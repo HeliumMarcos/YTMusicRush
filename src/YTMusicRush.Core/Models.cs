@@ -35,7 +35,7 @@ public sealed class AppSettings
         if (Quality is not (128 or 192 or 256 or 320)) Quality = 192;
         if (MaxConcurrentDownloads is < 1 or > 8) MaxConcurrentDownloads = 2;
         if (string.IsNullOrWhiteSpace(Destination) || !Path.IsPathFullyQualified(Destination)) Destination = DefaultDestination;
-        if (Theme != "light") Theme = "dark";
+        if (Theme is not ("light" or "system")) Theme = "dark";
     }
 }
 
@@ -44,14 +44,14 @@ public sealed class DownloadJob : ObservableObject
     public string Id { get; set; } = Guid.NewGuid().ToString("D");
     public string Url { get; set; } = "";
     private string _title = "Encontrando sua música…";
-    public string Title { get => _title; set => Set(ref _title, value); }
+    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private string _channel = "YouTube";
     public string Channel { get => _channel; set => Set(ref _channel, value); }
     private string? _thumbnail;
     public string? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
     public double Duration { get; set; }
     private JobStatus _status;
-    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); } } }
+    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(IsProgressIndeterminate)); Raise(nameof(ProgressText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private double _progress;
     public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(ProgressText)); } }
     private double _speed;
@@ -78,7 +78,8 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public bool CanRetry => Status is JobStatus.Error or JobStatus.Cancelled;
     [JsonIgnore] public bool IsCompleted => Status == JobStatus.Completed;
     [JsonIgnore] public bool HasError => Status == JobStatus.Error && !string.IsNullOrEmpty(Error);
-    [JsonIgnore] public string ProgressText => $"{Math.Round(Progress)}%";
+    [JsonIgnore] public bool IsProgressIndeterminate => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Converting;
+    [JsonIgnore] public string ProgressText => IsProgressIndeterminate ? "" : $"{Math.Round(Progress)}%";
     [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {(BestQuality ? "VBR · melhor disponível" : $"{Quality} kbps")}{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
     [JsonIgnore] public bool HasSourceAudio => !string.IsNullOrWhiteSpace(SourceCodec) && SourceCodec != "none";
     [JsonIgnore] public string SourceAudioText => !HasSourceAudio ? "" : $"Fonte: {(SourceCodec == "opus" ? "Opus" : SourceCodec!.StartsWith("mp4a", StringComparison.Ordinal) ? "AAC" : SourceCodec)}{(SourceBitrate > 0 ? $" · ≈ {SourceBitrate:F1} kbps" : "")}{(SourceSampleRate > 0 ? $" · {SourceSampleRate / 1000:0.#} kHz" : "")}";
@@ -90,7 +91,14 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); }
+    [JsonIgnore] public string ActionIcon => CanPause ? "Pause" : CanResume ? "Play" : CanRetry ? "Retry" : "Folder";
+    [JsonIgnore] public string ActionAccessibleName => $"{ActionLabel}: {Title}";
+    [JsonIgnore] public string MenuAccessibleName => $"Mais ações: {Title}";
+    [JsonIgnore] public string CancelAccessibleName => $"Cancelar download: {Title}";
+    [JsonIgnore] public string ReorderAccessibleName => $"Reordenar: {Title}";
+    [JsonIgnore] public string ProgressAccessibleName => $"Download: {Title}";
+    [JsonIgnore] public string StatusAccessibleName => $"{Title}: {StatusText}";
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
     public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {

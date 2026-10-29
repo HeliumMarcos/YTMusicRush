@@ -21,16 +21,27 @@ public partial class MainWindow : Window
     private string? _gripId;
     private WindowNotificationManager? _notifications;
     private BrowserBridgeServer? _browserBridge;
+    private Control? _settingsReturnFocus;
+    private Control? _lastMainFocus;
     private TextBox UrlInput => this.FindControl<TextBox>("UrlBox")!;
     private Border DragLayer => this.FindControl<Border>("DragOverlay")!;
     public MainWindow() : this(new MainViewModel(), true) { }
     public MainWindow(MainViewModel viewModel, bool initialize)
     {
         InitializeComponent(); _vm = viewModel; DataContext = viewModel;
+        AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(GotFocusEvent, (_, args) => { if (!_vm.IsSettingsOpen && args.Source is Control control) _lastMainFocus = control; });
+        SizeChanged += (_, _) => ApplyAdaptiveLayout();
+        PropertyChanged += (_, args) => { if (args.Property == WindowStateProperty) UpdateCaption(); };
+        Opened += (_, _) => { ApplyAdaptiveLayout(); UpdateCaption(); UrlInput.Focus(); };
         _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen)) Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); });
+            if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen))
+            {
+                if (_vm.IsSettingsOpen) _settingsReturnFocus = _lastMainFocus ?? FocusManager?.GetFocusedElement() as Control;
+                Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else if (_settingsReturnFocus?.IsEffectivelyVisible == true && _settingsReturnFocus.IsEffectivelyEnabled) _settingsReturnFocus.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); }, DispatcherPriority.Loaded);
+            }
         };
         _vm.DownloadCompleted += job =>
         {
@@ -58,7 +69,28 @@ public partial class MainWindow : Window
             catch (Exception ex) { _vm.ShowToast("Não foi possível abrir as preferências. " + ex.Message, true); }
         };
     }
-    private void OnTitlePointerPressed(object? sender, PointerPressedEventArgs args) { if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(args); }
+    private void UpdateCaption()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        this.FindControl<Controls.SymbolIcon>("MaximizeIcon")!.Kind = maximized ? "Restore" : "Maximize";
+        var button = this.FindControl<Button>("MaximizeButton")!; var text = maximized ? "Restaurar janela" : "Maximizar janela";
+        Avalonia.Automation.AutomationProperties.SetName(button, text); ToolTip.SetTip(button, text);
+    }
+    private void ApplyAdaptiveLayout()
+    {
+        var compact = ClientSize.Width < 800; var spacing = compact ? 16 : ClientSize.Width < 1000 ? 24 : 40;
+        this.FindControl<StackPanel>("MainContent")!.Margin = new(spacing, 0, spacing, 24);
+        this.FindControl<Border>("Header")!.Margin = new(spacing, 0);
+        this.FindControl<Border>("Footer")!.Margin = new(spacing, 0);
+        this.FindControl<Border>("DropCard")!.Padding = new(compact ? 16 : 24);
+        this.FindControl<TextBlock>("IntroAside")!.IsVisible = ClientSize.Width >= 1000;
+        this.FindControl<TextBlock>("BrandSubtitle")!.IsVisible = !compact;
+        var entry = this.FindControl<Grid>("EntryGrid")!; entry.ColumnDefinitions = new(compact ? "*" : "*,180");
+        var download = this.FindControl<Button>("DownloadButton")!; Grid.SetColumn(download, compact ? 0 : 1); Grid.SetRow(download, compact ? 1 : 0);
+        var filters = this.FindControl<Grid>("FiltersGrid")!; filters.ColumnDefinitions = new(compact ? "*" : "*,Auto");
+        var clear = this.FindControl<Button>("ClearCompletedButton")!; Grid.SetColumn(clear, compact ? 0 : 1); Grid.SetRow(clear, compact ? 1 : 0);
+        this.FindControl<Border>("SettingsPanel")!.Width = Math.Min(460, Math.Max(0, ClientSize.Width - 24));
+    }
     private void OnMinimize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState.Minimized;
     private void OnMaximize(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void OnClose(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => Close();
@@ -75,6 +107,8 @@ public partial class MainWindow : Window
     private void OnWindowKeyDown(object? sender, KeyEventArgs args)
     {
         if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; }
+        if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.OemComma) { if (!_vm.IsSettingsOpen) _vm.OpenSettings(); args.Handled = true; }
+        if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.L) { UrlInput.Focus(); UrlInput.SelectAll(); UrlInput.BringIntoView(); args.Handled = true; }
     }
     private void OnUrlKeyDown(object? sender, KeyEventArgs args)
     {

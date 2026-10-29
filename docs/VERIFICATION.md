@@ -2,6 +2,17 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.2 — barra de título, layout e acessibilidade
+
+- 104 testes .NET aprovados. A barra usa três botões de 48 × 40 DIPs com ícones vetoriais de 16 × 16 centralizados; regressões verificam geometria, ações de minimizar/maximizar/restaurar/fechar e nome acessível de restaurar.
+- Nove combinações de largura (640/880/1220 DIPs) e escala real do backend Headless (100/150/200%), com renderização nos temas claro e escuro. Conferidos rolagem sem extensão horizontal, entrada empilhada e painel menor que a janela. Capturas representativas em `compacto-escuro.png`, `compacto-claro.png`, `fila-erro-compacta.png` e capturas principais atualizadas.
+- Contraste calculado para texto primário, secundário, sucesso, erro, destaque e foco sobre as três superfícies: mínimo de 4,5:1 em ambos os temas. O cálculo se refere aos tokens opacos; não é uma auditoria de cada pixel ou de estados desabilitados.
+- Teclado simulado testa Ctrl+L, Ctrl+vírgula, Esc, 80 avanços com Tab e 40 com Shift+Tab; o foco fica no painel e volta ao controle anterior. Testados prévia de tema, descarte, persistência de Seguir sistema e nomes dos automation peers por música.
+- Janela real aberta com perfil isolado por meio do fluxo `computer-use`. Inspecionados barra, UI Automation, foco inicial e abertura por Ctrl+vírgula; maximizar/restaurar confirmado. Foi detectado um botão com nome genérico `StackPanel` na árvore e adicionado nome explícito **Abrir pasta de downloads**.
+- Indicador indeterminado durante preparação/conversão; percentual continua disponível durante transferência. Ícones de ação e nomes acessíveis são atualizados quando o status muda.
+- Seis testes Node e Chromium aprovados após a atualização da versão da extensão; o comportamento de navegação/posicionamento foi preservado.
+- Limite da entrega: não há NVDA instalado. A revisão manual de fala e navegação solicitada no critério da etapa 3 permanece pendente no roadmap; UI Automation e testes de automation peers não são apresentados como substitutos completos.
+
 ## Atualização 1.3.1 — etapa 2 e simultaneidade
 
 - 90 testes .NET aprovados, sem falhas, incluindo atualização com hash incorreto, versão incorreta, falha após a troca, cancelamento, indisponibilidade de rede e rollback; uma cópia anterior alterada é rejeitada.

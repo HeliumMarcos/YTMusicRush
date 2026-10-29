@@ -25,7 +25,7 @@ public sealed class UiTests
         await using var vm = new MainViewModel(); var job = new DownloadJob { Url = "https://youtu.be/jNQXAC9IVRw", Title = "Música de teste", Status = JobStatus.Error, Error = "Falha de conexão", FailureKind = DownloadFailureKind.Forbidden };
         vm.Jobs.Add(job); vm.VisibleJobs.Add(job);
         var window = new MainWindow(vm, false); window.Show(); Dispatcher.UIThread.RunJobs();
-        var menuButton = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "⋯")); menuButton.ContextMenu!.Open(menuButton); Dispatcher.UIThread.RunJobs();
+        var menuButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TrackMenuButton"); menuButton.ContextMenu!.Open(menuButton); Dispatcher.UIThread.RunJobs();
         Assert.All(menuButton.ContextMenu.Items.OfType<MenuItem>(), item => Assert.Equal(job.Id, item.Tag));
         menuButton.ContextMenu.Close(); Assert.Equal("Ver ferramentas", job.RecoveryLabel);
         vm.Recover(job); Assert.True(vm.IsSettingsOpen);

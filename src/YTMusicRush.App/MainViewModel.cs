@@ -31,7 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public string InputError { get => _inputError; set { if (Set(ref _inputError, value)) Raise(nameof(HasInputError)); } }
     public bool HasInputError => InputError.Length > 0;
     private bool _isSettingsOpen;
-    public bool IsSettingsOpen { get => _isSettingsOpen; set => Set(ref _isSettingsOpen, value); }
+    public bool IsSettingsOpen { get => _isSettingsOpen; set { if (Set(ref _isSettingsOpen, value) && !value) ApplyTheme(); } }
     private bool _isAdding;
     public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
     public string DownloadLabel => IsAdding ? "Preparando…" : "Baixar MP3";
@@ -64,8 +64,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public string ParallelHint => $"✓  Suas músicas ficam salvas no seu computador. Até {Settings.MaxConcurrentDownloads} download(s) ao mesmo tempo.";
     public bool DraftNotifications { get => _draft.Notifications; set { _draft.Notifications = value; Raise(); } }
     public bool DraftHistory { get => _draft.History; set { _draft.History = value; Raise(); } }
-    public bool DraftDark { get => _draft.Theme == "dark"; set { if (value) { _draft.Theme = "dark"; Raise(); Raise(nameof(DraftLight)); } } }
-    public bool DraftLight { get => _draft.Theme == "light"; set { if (value) { _draft.Theme = "light"; Raise(); Raise(nameof(DraftDark)); } } }
+    public bool DraftDark { get => _draft.Theme == "dark"; set { if (value) SetDraftTheme("dark"); } }
+    public bool DraftLight { get => _draft.Theme == "light"; set { if (value) SetDraftTheme("light"); } }
+    public bool DraftSystem { get => _draft.Theme == "system"; set { if (value) SetDraftTheme("system"); } }
+    private void SetDraftTheme(string theme) { _draft.Theme = theme; foreach (var name in new[] { nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); SetTheme(theme); }
     public string QualityLabel => Settings.BestQuality ? "Melhor disponível · MP3 VBR" : $"{Settings.Quality} kbps";
     public string DestinationLabel => Path.GetFileName(Settings.Destination.TrimEnd(Path.DirectorySeparatorChar));
     private string _toast = "";
@@ -111,8 +113,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && IsReady && !string.IsNullOrWhiteSpace(Url));
         OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
-        SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); });
-        ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme == "dark" ? "light" : "dark"; ApplyTheme(); await SaveAsync(); }));
+        SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); SetTheme(_draft.Theme); });
+        ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme switch { "dark" => "light", "light" => "system", _ => "dark" }; ApplyTheme(); await SaveAsync(); }));
         OpenFolderCommand = new(() => OpenFolder());
         ClearCommand = new(() => _queue?.ClearFinished());
         AllCommand = new(() => Filter = "all"); ActiveCommand = new(() => Filter = "active"); CompletedCommand = new(() => Filter = "completed");
@@ -171,7 +173,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (Settings.AutoPaste && YouTubeLink.Parse(Url) is not null) await SubmitAsync();
     }
     public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
-    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight) }) Raise(name); }
+    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); }
     public async Task SaveSettingsAsync()
     {
         _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);
@@ -183,7 +185,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Raise(nameof(ParallelHint));
         ShowToast("Tudo salvo. Agora está do seu jeito.");
     }
-    private void ApplyTheme() { if (Application.Current is { } app) app.RequestedThemeVariant = Settings.Theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark; }
+    private void ApplyTheme() => SetTheme(Settings.Theme);
+    private static void SetTheme(string theme) { if (Application.Current is { } app) app.RequestedThemeVariant = theme switch { "light" => ThemeVariant.Light, "system" => ThemeVariant.Default, _ => ThemeVariant.Dark }; }
     public void Control(DownloadJob job, string? action = null)
     {
         try { if (job.IsCompleted && action is null) OpenFolder(job); else _queue?.Control(job.Id, action ?? (job.CanPause ? "pause" : job.CanResume ? "resume" : "retry")); }
