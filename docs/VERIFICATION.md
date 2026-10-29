@@ -2,6 +2,14 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.8 — FFmpeg e ffprobe 9.0.2
+
+Em 29/10/2026, as duas ferramentas incluídas passaram de 8.1 para 9.0.2, a partir do mesmo ZIP estável Gyan, com SHA-256 do arquivo e de cada executável conferidos. Cache do script de preparação versionado pelo manifesto; nova execução preservou hashes e datas das ferramentas já validadas. Fonte, licença e README da distribuição incluídos nos avisos de terceiros.
+
+181 testes .NET locais passaram com o novo par. O ensaio real em loopback conferiu MP3, M4A e Opus, tags, capas e preservação dos pacotes de áudio nos originais. [Registro de áudio](validation/audio-1.3.8.json) e [versões/hashes](validation/tools-1.3.8.json). Sete testes Node e fixture Chromium local aprovados. Uma corrida no teste de **Ver na fila** foi identificada no CI: a asserção agora aguarda a confirmação do conector antes de inspecionar o pedido. O comportamento da extensão não foi alterado.
+
+[CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40903557648): 180 testes .NET e um ignorado por depender das ferramentas locais, além de Node/Chromium. Instalador conferido por integridade, extração e hashes dos 255 arquivos publicados; execução e hashes do par extraído 9.0.2 também verificados. Nove arquivos do ZIP e três assets remotos conferidos. [Release privada 1.3.8](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.8) publicada a partir de `dd821693c0ca2b48e086e3d880f6688e0a4d2b4d`. Nenhum instalador executado; cinco arquivos da instalação existente, incluindo FFmpeg/ffprobe, mantiveram seus hashes. A instalação desta entrega será manual pelo proprietário.
+
 ## Atualização 1.3.7 — conclusão da revisão principal com NVDA
 
 Em 29/10/2026, revisão dos fluxos principais com NVDA 2026.3 portátil e Visualizador da Fala, usando os controles reais em janela e perfil isolados. Corrigidos envio com Enter, quebra de linha com Shift+Enter, colagem com Ctrl+V, Escape em seletores, foco do erro de entrada, posição de menus e contexto das ações de recuperação. 181 testes .NET e sete Node aprovados, além da fixture Chromium. [Roteiro e limites](ACCESSIBILITY.md), [registro](validation/accessibility-1.3.7.json). Nesta entrega, o instalador não é executado no computador do proprietário; a instalação será manual.

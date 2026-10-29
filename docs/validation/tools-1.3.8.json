@@ -4,7 +4,12 @@
   "restoreCacheIdempotent": true,
   "previousBundledVersion": "8.1",
   "bundledVersion": "9.0.2",
-  "release": "https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2",
+  "release": {
+    "sha256Matches": true,
+    "version": "1.3.8",
+    "assetsVerified": 3,
+    "sourceCommit": "dd821693c0ca2b48e086e3d880f6688e0a4d2b4d"
+  },
   "tools": [
     {
       "name": "ffmpeg.exe",
@@ -20,5 +25,27 @@
   "date": "2026-10-29",
   "appVersion": "1.3.8",
   "installerExecuted": false,
-  "localDotnetTestsPassed": 181
+  "localDotnetTestsPassed": 181,
+  "package": {
+    "extractedPairHashesAndExecutionVerified": true,
+    "sourceCommit": "dd821693c0ca2b48e086e3d880f6688e0a4d2b4d",
+    "publishedFilesMatch": 255,
+    "version": "1.3.8",
+    "mediaPairVersion": "9.0.2",
+    "installerExecuted": false,
+    "installerSha256": "cf8fc2f1e3ebbd04dc726bbf28199f1c3516a16ce3b33032838ad9f1ad4471d8",
+    "installedApplicationUnchanged": true,
+    "extensionZipFilesMatch": 9,
+    "installerIntegrity": true
+  },
+  "nodeTestsPassed": 7,
+  "packagedChromiumFixturePassed": true,
+  "packagedNativeHostVersion": "1.3.8",
+  "ci": {
+    "failed": 0,
+    "skippedLocalAudioTools": 1,
+    "url": "https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40903557648",
+    "passed": 180
+  },
+  "releaseUrl": "https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.8"
 }
