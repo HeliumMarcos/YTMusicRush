@@ -54,10 +54,11 @@ public static class DownloadErrors
         if (Contains("sign in", "confirm you're not a bot", "confirm you’re not a bot", "login required")) return new(DownloadFailureKind.Authentication, "O YouTube exige autenticação ou confirmação no navegador. O aplicativo não compartilha a sessão do Chrome. Abra o vídeo para conferir ou tente outro link.");
         if (Contains("429", "too many requests")) return new(DownloadFailureKind.RateLimited, "O YouTube limitou as tentativas por enquanto. Aguarde alguns minutos antes de tentar novamente.");
         if (Contains("403", "410", "forbidden")) return new(DownloadFailureKind.Forbidden, "O YouTube recusou a conexão de áudio. Tente novamente; se persistir, confira a atualização do yt-dlp em Configurações → Ferramentas.");
+        if (Contains("requested format is not available")) return new(DownloadFailureKind.Unavailable, "O YouTube não oferece esse formato para o vídeo. Escolha MP3 ou outro formato e adicione o link novamente.");
         if (Contains("private", "unavailable", "removed", "not available", "copyright")) return new(DownloadFailureKind.Unavailable, "Este vídeo está privado ou indisponível. Abra no YouTube para conferir ou tente outro link.");
         if (Contains("network", "timed out", "resolve", "connection", "urlopen", "conexão")) return new(DownloadFailureKind.Network, "Não foi possível conectar. Confira sua internet e tente novamente.");
         if (Contains("ferramenta", "no such file", "cannot find", "not found", "não foi encontrado")) return new(DownloadFailureKind.MissingTool, "Uma ferramenta ou arquivo de áudio não foi encontrado. Confira Configurações → Ferramentas e reinstale o aplicativo se necessário.");
-        if (Contains("mp3 válido", "invalid data", "conversion failed")) return new(DownloadFailureKind.InvalidOutput, "A conversão não gerou um MP3 válido. Verifique as ferramentas e tente novamente.");
+        if (Contains("mp3 válido", "m4a válido", "opus válido", "áudio válido", "verificação", "invalid data", "conversion failed")) return new(DownloadFailureKind.InvalidOutput, "A conversão não gerou um MP3 válido. Verifique as ferramentas e tente novamente.");
         return new(DownloadFailureKind.Unknown, "Não foi possível baixar esta música. Confira o link ou copie o diagnóstico pelo menu do item.");
         bool Contains(params string[] words) => words.Any(word => message.Contains(word, StringComparison.OrdinalIgnoreCase));
     }

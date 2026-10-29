@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.3.4</Version>
+    <Version>1.3.5</Version>
     <Authors>HeliumMarcos</Authors>
     <Company>YTMusicRush</Company>
     <Product>YTMusicRush</Product>

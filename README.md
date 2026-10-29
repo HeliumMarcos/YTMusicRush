@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.4-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.5-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -23,6 +23,9 @@ Novos downloads ficam em `Pasta escolhida/AAAA-MM-DD/`. Playlists recebem outra 
 - Clique na qualidade no cartão para escolher o bitrate ou salvar um dos seis perfis rápidos de qualidade/pasta. O botão da pasta altera o destino dos próximos downloads diretamente; as tarefas já existentes mantêm suas escolhas.
 - O índice da biblioteca evita repetir arquivos conhecidos que ainda existem, considerando vídeo, qualidade, pasta base e playlist. Permanece independente dos últimos 100 itens de histórico; não varre arquivos antigos sem registro. Playlists distintas podem receber cópias independentes da mesma música. Apagar ou mover o arquivo permite baixá-lo novamente.
 - **Melhor disponível → MP3** pré-selecionado: seleciona a melhor fonte de áudio oferecida pelo YouTube e converte para MP3 VBR de alta qualidade (`--audio-quality 0`). Os bitrates fixos de 128, 192, 256 e 320 kbps continuam disponíveis. A conversão não aumenta a qualidade da fonte nem estabelece equivalência exata entre codecs.
+- **M4A / AAC original** e **Opus original** em Configurações ou no menu rápido do cartão: selecionam a melhor faixa do codec escolhido e preservam o áudio sem recodificação. O contêiner pode mudar (ex.: WebM → Opus) para permitir um arquivo de áudio comum. Se o YouTube não oferecer aquele formato, o app informa a falha; não substitui silenciosamente por outro codec. “Original” se refere à faixa disponibilizada pelo YouTube.
+- **Tags e nomes**: capa opcional quando disponível; título e artista fornecidos pelo YouTube, com canal/uploader como alternativa de artista; álbum original ou nome da playlist quando ausente; número da faixa na posição da playlist. Padrões de nome: título, artista - título ou número - título. O ID do vídeo e o modo de áudio permanecem no nome para evitar colisões. As preferências também fazem parte dos perfis rápidos.
+- Finalização e verificação são estados separados, sem porcentagem inventada durante o pós-processamento. ffprobe confere codec e frequência nos originais antes da conclusão. O resumo das tags e da capa verificadas aparece na dica dos detalhes da música; capa ausente é informada. Opções de capa/nome valem para novas tarefas e não reescrevem arquivos já existentes; a biblioteca continua evitando downloads repetidos do mesmo formato/qualidade.
 - Codec, bitrate aproximado e frequência da fonte aparecem no item após a identificação. Arquivos do modo VBR têm `[VBR]` no nome para não reutilizar um MP3 antigo de bitrate fixo.
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
 - Filtros de aguardando, em execução, pausados, falhas, concluídos e cancelados; pesquisa por título/artista (Ctrl+F), inclusive sem acentos, e ordenação por fila, data ou título. A ordenação da lista não altera a prioridade de execução; para reorganizar, escolha **Ordem da fila**.
@@ -82,6 +85,8 @@ A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa
 A versão 1.3.3 entrega a etapa 4: gestão da fila, ações em lote, pesquisa, ordenação, limpeza com desfazer e avisos agrupados, preservando as dimensões compactas. O ensaio automatizado com 1.000 registros verifica virtualização e seleção.
 
 A versão 1.3.4 entrega a etapa 5 descrita acima e unifica a aparência dos seletores de filtro, ordenação, qualidade e perfis nos temas claro e escuro, incluindo menus e foco. Não amplia o cabeçalho, o cartão principal ou as músicas. O índice de arquivos usado para deduplicação é preservado mesmo com o histórico desativado. O YouTube pode não informar antecipadamente a indisponibilidade de uma faixa; falhas posteriores continuam acionáveis na fila.
+
+A versão 1.3.5 entrega a etapa 6: M4A/Opus originais, capas, tags, numeração de playlist, padrões de nome e verificação específica por formato, mantendo MP3 como padrão. O teste local com áudio sintético e o motor incluído compara hashes dos pacotes de AAC/Opus antes/depois, além de conferir tags e capas nos três formatos. Para executá-lo com o restante da suíte, defina `$env:YTMUSICRUSH_AUDIO_TOOLS` como o caminho absoluto de `bin`; sem essa variável, somente esse teste de ferramentas reais é ignorado.
 
 Ao atualizar, o instalador preserva atalhos existentes do menu Iniciar e da área de trabalho, mantendo caminho e metadados usados pelas fixações do Windows. Atalhos que já foram desafixados em versões anteriores precisam ser fixados novamente pelo usuário.
 

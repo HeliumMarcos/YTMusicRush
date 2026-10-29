@@ -41,12 +41,12 @@ public sealed partial class DownloadQueue
                 if (!entry.Available) { unavailable++; continue; }
                 var url = YouTubeLink.Parse(entry.Url)?.VideoUrl;
                 if (url is null) { invalid++; continue; }
-                var key = DownloadKey.For(url, settings.Destination, playlistId, settings.BestQuality, settings.Quality);
+                var key = DownloadKey.For(url, settings.Destination, playlistId, settings.BestQuality, settings.Quality, settings.AudioFormat);
                 if (active.Contains(key)) { duplicates++; continue; }
                 if (_media.Any(m => m.Matches(url, settings, playlistId))) { inLibrary++; continue; }
                 if (pendingCount >= 100) { full++; continue; }
                 active.Add(key); pendingCount++;
-                _jobs.Add(new() { Url = url, Title = entry.Title, Channel = entry.Channel, Thumbnail = entry.Thumbnail, Duration = entry.Duration, Quality = settings.Quality, BestQuality = settings.BestQuality, RootDestination = settings.Destination, Destination = destination, PlaylistId = playlistId, PlaylistTitle = playlistTitle, OutputVersion = 1, CreatedAt = day.ToUnixTimeMilliseconds(), Status = JobStatus.Queued }); added++;
+                _jobs.Add(new() { Url = url, Title = entry.Title, Channel = entry.Channel, Thumbnail = entry.Thumbnail, Duration = entry.Duration, AudioFormat = settings.AudioFormat, EmbedCover = settings.EmbedCover, NumberTracks = settings.NumberTracks, NamingPattern = settings.NamingPattern, TrackNumber = playlistId is null ? 0 : entry.Index, Quality = settings.Quality, BestQuality = settings.BestQuality, RootDestination = settings.Destination, Destination = destination, PlaylistId = playlistId, PlaylistTitle = playlistTitle, OutputVersion = 2, CreatedAt = day.ToUnixTimeMilliseconds(), Status = JobStatus.Queued }); added++;
             }
         }
         Notify(); Pump(); return new(added, duplicates, full, inLibrary, unavailable, invalid);

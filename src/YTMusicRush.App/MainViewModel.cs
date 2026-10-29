@@ -34,7 +34,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool IsSettingsOpen { get => _isSettingsOpen; set { if (Set(ref _isSettingsOpen, value) && !value) ApplyTheme(); } }
     private bool _isAdding;
     public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
-    public string DownloadLabel => IsAnalyzing ? "Analisando link…" : IsAdding ? "Preparando…" : HasEntryReview ? "Baixar seleção" : "Baixar MP3";
+    public string DownloadLabel => IsAnalyzing ? "Analisando link…" : IsAdding ? "Preparando…" : HasEntryReview ? "Baixar seleção" : "Baixar " + Settings.AudioFormat.ToUpperInvariant();
     private bool _isReady;
     public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) { DownloadCommand.Refresh(); PreviewCommand?.Refresh(); RaiseReview(); RefreshSelection(); } } }
     private bool _isCheckingTools = true;
@@ -68,7 +68,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool DraftLight { get => _draft.Theme == "light"; set { if (value) SetDraftTheme("light"); } }
     public bool DraftSystem { get => _draft.Theme == "system"; set { if (value) SetDraftTheme("system"); } }
     private void SetDraftTheme(string theme) { _draft.Theme = theme; foreach (var name in new[] { nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); SetTheme(theme); }
-    public string QualityLabel => Settings.BestQuality ? "Melhor disponível · MP3 VBR" : $"{Settings.Quality} kbps";
+    public string QualityLabel => Settings.AudioFormat != "mp3" ? AudioOutput.Label(Settings.AudioFormat) : Settings.BestQuality ? "Melhor disponível · MP3 VBR" : $"{Settings.Quality} kbps";
     public string DestinationLabel => Path.GetFileName(Settings.Destination.TrimEnd(Path.DirectorySeparatorChar));
     private string _toast = "";
     public string Toast { get => _toast; set { if (Set(ref _toast, value)) Raise(nameof(HasToast)); } }
@@ -164,7 +164,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (Settings.AutoPaste && (YouTubeLink.Parse(Url) is not null || LinkBatch.Parse(Url).Entries.Count > 0)) await SubmitAsync();
     }
     public void OpenSettings() { _draft = Settings.Copy(); RefreshDraft(); IsSettingsOpen = true; }
-    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); }
+    private void RefreshDraft() { foreach (var name in new[] { nameof(DraftFormat), nameof(DraftIsMp3), nameof(DraftCover), nameof(DraftNumberTracks), nameof(DraftNaming), nameof(DraftDestination), nameof(IsBest), nameof(Is128), nameof(Is192), nameof(Is256), nameof(Is320), nameof(DraftAutoPaste), nameof(DraftConcurrent), nameof(DraftNotifications), nameof(DraftHistory), nameof(DraftDark), nameof(DraftLight), nameof(DraftSystem) }) Raise(name); }
     public async Task SaveSettingsAsync()
     {
         _draft.Normalize(); Directory.CreateDirectory(_draft.Destination);

@@ -92,10 +92,12 @@ public sealed partial class DownloadQueue : IAsyncDisposable
             }
             token.ThrowIfCancellationRequested();
             var output = job.FilePath;
-            if (string.IsNullOrEmpty(output) || !IsSafeOutput(job.Destination, output) || !File.Exists(output) || new FileInfo(output).Length == 0) throw new IOException("O arquivo MP3 não foi encontrado após a conversão.");
-            var probe = await _runner.RunAsync(_tools.Probe, ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "json", output], null, token).ConfigureAwait(false);
-            using var media = JsonDocument.Parse(probe.Output);
-            if (probe.ExitCode != 0 || !media.RootElement.TryGetProperty("streams", out var streams) || !streams.EnumerateArray().Any(stream => Text(stream, "codec_name") == "mp3")) throw new IOException("O arquivo gerado não é um MP3 válido.");
+            if (string.IsNullOrEmpty(output) || !IsSafeOutput(job.Destination, output) || !string.Equals(Path.GetExtension(output), "." + AudioOutput.NormalizeFormat(job.AudioFormat), StringComparison.OrdinalIgnoreCase) || !File.Exists(output) || new FileInfo(output).Length == 0) throw new IOException("O arquivo de áudio não foi encontrado após a finalização.");
+            Update(job, () => { job.Status = JobStatus.Verifying; job.Speed = 0; job.Eta = 0; }, token);
+            var probe = await _runner.RunAsync(_tools.Probe, ["-v", "error", "-show_streams", "-show_format", "-of", "json", output], null, token).ConfigureAwait(false);
+            if (probe.ExitCode != 0) throw new IOException("A verificação do arquivo de áudio falhou.");
+            var verified = AudioOutput.Verify(probe.Output, job);
+            Update(job, () => { job.MetadataSummary = $"Tags: {(verified.Title is null ? "título não informado" : "título")}, {(verified.Artist is null ? "artista não informado" : "artista")}" + (verified.Album is null ? "" : ", álbum") + (verified.Track is null ? "" : ", faixa") + (job.EmbedCover ? verified.Cover ? " · Capa incluída" : " · Capa indisponível" : ""); job.RefreshMetadata(); }, token);
             token.ThrowIfCancellationRequested();
             if (Update(job, () => { job.Status = JobStatus.Completed; job.Progress = 100; job.Speed = 0; job.Eta = 0; job.Error = null; RememberMedia(job); }, token)) Completed?.Invoke(job.Copy());
         }
@@ -119,7 +121,9 @@ public sealed partial class DownloadQueue : IAsyncDisposable
 
     public IReadOnlyList<string> BuildArguments(DownloadJob job, string temporary)
     {
-        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3", "--audio-quality", job.BestQuality ? "0" : $"{job.Quality}K", "--embed-metadata", "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", job.BestQuality ? "%(title).160B [%(id)s] [VBR].%(ext)s" : job.OutputVersion > 0 ? $"%(title).160B [%(id)s] [{job.Quality}k].%(ext)s" : "%(title).160B [%(id)s].%(ext)s", "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j,\"sourceCodec\":%(acodec)j,\"sourceBitrate\":%(abr)j,\"sourceSampleRate\":%(asr)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
+        List<string> args = ["--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-simulate", "--no-colors", "--newline", "--progress", "--progress-delta", "0.3", "--socket-timeout", "20", "--retries", "3", "--continue", "--no-overwrites", "--format", AudioOutput.SourceSelector(job.AudioFormat), "--extract-audio", "--audio-format", AudioOutput.NormalizeFormat(job.AudioFormat), "--paths", job.Destination, "--paths", $"temp:{temporary}", "--output", AudioOutput.FileTemplate(job), "--print", "before_dl:__META__{\"title\":%(title)j,\"channel\":%(channel,uploader|YouTube)j,\"thumbnail\":%(thumbnail)j,\"duration\":%(duration)j,\"sourceCodec\":%(acodec)j,\"sourceBitrate\":%(abr)j,\"sourceSampleRate\":%(asr)j}", "--print", "after_move:__FILE__%(filepath)j", "--progress-template", "download:__PROGRESS__{\"downloaded\":%(progress.downloaded_bytes|0)j,\"total\":%(progress.total_bytes,progress.total_bytes_estimate|0)j,\"speed\":%(progress.speed|0)j,\"eta\":%(progress.eta|0)j,\"status\":%(progress.status)j}", "--progress-template", "postprocess:__CONVERT__", "--js-runtimes", $"node:{_tools.Runtime}"];
+        if (job.AudioFormat == "mp3") args.AddRange(["--audio-quality", job.BestQuality ? "0" : $"{job.Quality}K"]);
+        if (job.OutputVersion >= 2) AudioOutput.AddMetadataArguments(args, job, temporary); else args.Add("--embed-metadata");
         if (Path.IsPathFullyQualified(_tools.Converter)) { args.Add("--ffmpeg-location"); args.Add(Path.GetDirectoryName(_tools.Converter)!); }
         args.Add("--"); args.Add(job.Url); return args;
     }
@@ -151,7 +155,7 @@ public sealed partial class DownloadQueue : IAsyncDisposable
     internal static double Number(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) && double.IsFinite(result) ? result : 0;
     public static bool IsSafeOutput(string destination, string path)
     {
-        if (!Path.IsPathFullyQualified(path) || !path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!Path.IsPathFullyQualified(path) || Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4a" or ".opus")) return false;
         var relative = Path.GetRelativePath(Path.GetFullPath(destination), Path.GetFullPath(path));
         return !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }

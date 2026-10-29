@@ -115,6 +115,6 @@ public sealed partial class MainViewModel
     public void OpenFile(DownloadJob job)
     {
         if (!job.IsCompleted || job.FilePath is not { } file || !DownloadQueue.IsSafeOutput(job.Destination, file) || !File.Exists(file)) { ShowToast("O arquivo não está mais no destino. Confira a pasta da música.", true); return; }
-        try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); } catch { ShowToast("Não foi possível abrir o MP3. Confira o aplicativo de áudio padrão do Windows.", true); }
+        try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); } catch { ShowToast("Não foi possível abrir o áudio. Confira o aplicativo de áudio padrão do Windows.", true); }
     }
 }

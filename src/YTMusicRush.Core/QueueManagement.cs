@@ -5,7 +5,7 @@ public sealed record RemovedQueueItem(DownloadJob Job, int Index);
 public sealed record DownloadNotice(int Completed, int Failed)
 {
     public bool HasFailures => Failed > 0;
-    public string Title => HasFailures ? "Confira sua fila" : "MP3s prontos para ouvir";
+    public string Title => HasFailures ? "Confira sua fila" : "Áudios prontos para ouvir";
     public string Message => string.Join(" · ", new[] {
         Completed > 0 ? $"{Completed} download(s) concluído(s)" : null,
         Failed > 0 ? $"{Failed} download(s) com falha. Abra a fila para tentar novamente." : null

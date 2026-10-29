@@ -3,10 +3,10 @@ using System.Text;
 
 namespace YTMusicRush.Core;
 
-internal sealed record DownloadKey(string Url, string Root, string? PlaylistId, int Quality)
+internal sealed record DownloadKey(string Url, string Root, string? PlaylistId, int Quality, string Format)
 {
-    public static DownloadKey For(string url, string root, string? playlist, bool best, int quality) => new(YouTubeLink.Parse(url)?.VideoUrl ?? url, Path.IsPathFullyQualified(root) ? Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant() : root, playlist, best ? 0 : quality);
-    public static DownloadKey For(DownloadJob job) => For(job.Url, job.RootDestination ?? job.Destination, job.PlaylistId, job.BestQuality, job.Quality);
+    public static DownloadKey For(string url, string root, string? playlist, bool best, int quality, string format = "mp3") => new(YouTubeLink.Parse(url)?.VideoUrl ?? url, Path.IsPathFullyQualified(root) ? Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant() : root, playlist, format != "mp3" || best ? 0 : quality, AudioOutput.NormalizeFormat(format));
+    public static DownloadKey For(DownloadJob job) => For(job.Url, job.RootDestination ?? job.Destination, job.PlaylistId, job.BestQuality, job.Quality, job.AudioFormat);
 }
 
 public static class DownloadOrganization
@@ -24,10 +24,10 @@ public static class DownloadOrganization
     }
 }
 
-public sealed record LibraryMedia(string Url, string Root, string? PlaylistId, bool BestQuality, int Quality, string FilePath)
+public sealed record LibraryMedia(string Url, string Root, string? PlaylistId, bool BestQuality, int Quality, string FilePath, string AudioFormat = "mp3")
 {
-    public static LibraryMedia? FromJob(DownloadJob job) => job.IsCompleted && job.FilePath is { } file && Path.IsPathFullyQualified(file) ? new(YouTubeLink.Parse(job.Url)?.VideoUrl ?? job.Url, job.RootDestination ?? job.Destination, job.PlaylistId, job.BestQuality, job.Quality, file) : null;
-    public bool Matches(string url, AppSettings settings, string? playlistId) => Url == url && PlaylistId == playlistId && BestQuality == settings.BestQuality && (BestQuality || Quality == settings.Quality) && string.Equals(Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(settings.Destination).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) && File.Exists(FilePath);
+    public static LibraryMedia? FromJob(DownloadJob job) => job.IsCompleted && job.FilePath is { } file && Path.IsPathFullyQualified(file) ? new(YouTubeLink.Parse(job.Url)?.VideoUrl ?? job.Url, job.RootDestination ?? job.Destination, job.PlaylistId, job.BestQuality, job.Quality, file, job.AudioFormat) : null;
+    public bool Matches(string url, AppSettings settings, string? playlistId) => DownloadKey.For(Url, Root, PlaylistId, BestQuality, Quality, AudioFormat) == DownloadKey.For(url, settings.Destination, playlistId, settings.BestQuality, settings.Quality, settings.AudioFormat) && File.Exists(FilePath);
 }
 
 public sealed class DownloadProfile
@@ -36,6 +36,10 @@ public sealed class DownloadProfile
     public string Name { get; set; } = "Perfil";
     public string Destination { get; set; } = "";
     public bool BestQuality { get; set; } = true;
+    public string AudioFormat { get; set; } = "mp3";
+    public bool EmbedCover { get; set; } = true;
+    public bool NumberTracks { get; set; } = true;
+    public string NamingPattern { get; set; } = "title";
     public int Quality { get; set; } = 192;
     public DownloadProfile Copy() => (DownloadProfile)MemberwiseClone();
 }

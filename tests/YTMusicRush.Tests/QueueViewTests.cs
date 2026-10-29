@@ -30,11 +30,11 @@ public sealed class QueueViewTests
         await using var vm = new MainViewModel();
         foreach (var (status, i) in Enum.GetValues<JobStatus>().Select((s, i) => (s, i))) { var job = Job(i); job.Status = status; vm.Jobs.Add(job); }
         vm.Jobs[4].Title = "Canção de verão"; vm.Search = "cancao"; Assert.Equal(vm.Jobs[4].Id, Assert.Single(vm.VisibleJobs).Id);
-        vm.Search = "ARTISTA"; Assert.Equal(8, vm.VisibleJobs.Count); vm.Search = "";
-        foreach (var pair in new[] { ("queued", 1), ("downloading", 3), ("paused", 1), ("error", 1), ("completed", 1), ("cancelled", 1), ("active", 5) }) { vm.Filter = pair.Item1; Assert.Equal(pair.Item2, vm.VisibleJobs.Count); }
+        vm.Search = "ARTISTA"; Assert.Equal(9, vm.VisibleJobs.Count); vm.Search = "";
+        foreach (var pair in new[] { ("queued", 1), ("downloading", 4), ("paused", 1), ("error", 1), ("completed", 1), ("cancelled", 1), ("active", 6) }) { vm.Filter = pair.Item1; Assert.Equal(pair.Item2, vm.VisibleJobs.Count); }
         var original = vm.Jobs.Select(j => j.Id).ToArray(); vm.Filter = "all"; vm.SelectedSort = vm.SortOptions.Single(o => o.Key == "newest");
         Assert.Equal(original.Reverse(), vm.VisibleJobs.Select(j => j.Id)); Assert.False(vm.CanReorder); Assert.Equal(original, vm.Jobs.Select(j => j.Id));
-        vm.Search = "inexistente"; Assert.True(vm.IsEmpty); Assert.Contains("encontrada", vm.EmptyTitle); vm.ResetViewCommand.Execute(null); Assert.Equal(8, vm.VisibleJobs.Count);
+        vm.Search = "inexistente"; Assert.True(vm.IsEmpty); Assert.Contains("encontrada", vm.EmptyTitle); vm.ResetViewCommand.Execute(null); Assert.Equal(9, vm.VisibleJobs.Count);
     }
     [AvaloniaTheory]
     [InlineData(640, false)] [InlineData(1220, false)] [InlineData(640, true)] [InlineData(1220, true)]

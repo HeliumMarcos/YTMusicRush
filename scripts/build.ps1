@@ -27,7 +27,7 @@ try {
     Copy-Item -Path (Join-Path $projectRoot 'extensions\chrome\*') -Destination $extensionPath -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'extensions\com.ytmusicrush.bridge.json') -Destination $publishPath -Force
     $releasePath = Join-Path $projectRoot 'artifacts\release'; New-Item -ItemType Directory -Path $releasePath -Force | Out-Null
-    $extensionZip = Join-Path $releasePath 'YTMusicRush-1.3.4-Chrome.zip'
+    $extensionZip = Join-Path $releasePath 'YTMusicRush-1.3.5-Chrome.zip'
     Compress-Archive -Path (Join-Path $extensionPath '*') -DestinationPath $extensionZip -Force
     if ($Installer) {
         if ($Runtime -ne 'win-x64') { throw 'O instalador desta entrega é Windows x64.' }
@@ -36,10 +36,10 @@ try {
         & $compiler /V2 /INPUTCHARSET UTF8 ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'installer\YTMusicRush.nsi')
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
         $releasePath = Join-Path $projectRoot 'artifacts\release'
-        $installerFile = Join-Path $releasePath 'YTMusicRush-1.3.4-win-x64-Setup.exe'
+        $installerFile = Join-Path $releasePath 'YTMusicRush-1.3.5-win-x64-Setup.exe'
         $hash = (Get-FileHash -LiteralPath $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $extensionHash = (Get-FileHash -LiteralPath $extensionZip -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.3.4-win-x64-Setup.exe' + [Environment]::NewLine + $extensionHash + '  YTMusicRush-1.3.4-Chrome.zip' + [Environment]::NewLine))
+        [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($hash + '  YTMusicRush-1.3.5-win-x64-Setup.exe' + [Environment]::NewLine + $extensionHash + '  YTMusicRush-1.3.5-Chrome.zip' + [Environment]::NewLine))
         Write-Output "Instalador: $installerFile"
     }
 } finally { Pop-Location }

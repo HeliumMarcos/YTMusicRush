@@ -16,10 +16,14 @@ public abstract class ObservableObject : INotifyPropertyChanged
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<JobStatus>))]
-public enum JobStatus { Queued, Preparing, Downloading, Converting, Paused, Completed, Cancelled, Error }
+public enum JobStatus { Queued, Preparing, Downloading, Converting, Paused, Completed, Cancelled, Error, Verifying }
 
 public sealed class AppSettings
 {
+    public string AudioFormat { get; set; } = "mp3";
+    public string NamingPattern { get; set; } = "title";
+    public bool EmbedCover { get; set; } = true;
+    public bool NumberTracks { get; set; } = true;
     public int Quality { get; set; } = 192;
     public bool BestQuality { get; set; } = true;
     public string Destination { get; set; } = DefaultDestination;
@@ -33,6 +37,8 @@ public sealed class AppSettings
     public AppSettings Copy() { var copy = (AppSettings)MemberwiseClone(); copy.Profiles = (Profiles ?? []).Select(p => p.Copy()).ToList(); return copy; }
     public void Normalize()
     {
+        AudioFormat = AudioOutput.NormalizeFormat(AudioFormat); NamingPattern = AudioOutput.NormalizeNaming(NamingPattern);
+        foreach (var profile in (Profiles ?? []).OfType<DownloadProfile>()) { profile.AudioFormat = AudioOutput.NormalizeFormat(profile.AudioFormat); profile.NamingPattern = AudioOutput.NormalizeNaming(profile.NamingPattern); }
         if (Quality is not (128 or 192 or 256 or 320)) Quality = 192;
         if (MaxConcurrentDownloads is < 1 or > 8) MaxConcurrentDownloads = 2;
         if (string.IsNullOrWhiteSpace(Destination) || !Path.IsPathFullyQualified(Destination)) Destination = DefaultDestination;
@@ -64,6 +70,10 @@ public sealed class DownloadJob : ObservableObject
     public double Speed { get => _speed; set { if (Set(ref _speed, value)) Raise(nameof(TransferText)); } }
     private double _eta;
     public double Eta { get => _eta; set { if (Set(ref _eta, value)) Raise(nameof(TransferText)); } }
+    public string AudioFormat { get; set; } = "mp3";
+    public string NamingPattern { get; set; } = "title";
+    public bool EmbedCover { get; set; }
+    public bool NumberTracks { get; set; }
     public int Quality { get; set; } = 192;
     public bool BestQuality { get; set; }
     public string? SourceCodec { get; set; }
@@ -73,6 +83,8 @@ public sealed class DownloadJob : ObservableObject
     public string? RootDestination { get; set; }
     public string? PlaylistId { get; set; }
     public string? PlaylistTitle { get; set; }
+    public int TrackNumber { get; set; }
+    public string? MetadataSummary { get; set; }
     public int OutputVersion { get; set; }
     public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public string? FilePath { get; set; }
@@ -81,16 +93,16 @@ public sealed class DownloadJob : ObservableObject
     public DownloadFailureKind FailureKind { get; set; }
     public string? Diagnostic { get; set; }
     [JsonIgnore] public string RecoveryLabel => FailureKind is DownloadFailureKind.DiskFull or DownloadFailureKind.AccessDenied ? "Ver pasta" : FailureKind is DownloadFailureKind.MissingTool or DownloadFailureKind.Forbidden or DownloadFailureKind.InvalidOutput ? "Ver ferramentas" : "Abrir no YouTube";
-    [JsonIgnore] public bool IsActive => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Paused;
-    [JsonIgnore] public bool IsBusy => Status is JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting;
+    [JsonIgnore] public bool IsActive => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Verifying or JobStatus.Paused;
+    [JsonIgnore] public bool IsBusy => Status is JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Verifying;
     [JsonIgnore] public bool CanPause => IsBusy || Status == JobStatus.Queued;
     [JsonIgnore] public bool CanResume => Status == JobStatus.Paused;
     [JsonIgnore] public bool CanRetry => Status is JobStatus.Error or JobStatus.Cancelled;
     [JsonIgnore] public bool IsCompleted => Status == JobStatus.Completed;
     [JsonIgnore] public bool HasError => Status == JobStatus.Error && !string.IsNullOrEmpty(Error);
-    [JsonIgnore] public bool IsProgressIndeterminate => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Converting;
+    [JsonIgnore] public bool IsProgressIndeterminate => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Converting or JobStatus.Verifying;
     [JsonIgnore] public string ProgressText => IsProgressIndeterminate ? "" : $"{Math.Round(Progress)}%";
-    [JsonIgnore] public string Details => $"{Channel}  ·  MP3  ·  {(BestQuality ? "VBR · melhor disponível" : $"{Quality} kbps")}{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
+    [JsonIgnore] public string Details => $"{Channel}  ·  {AudioOutput.Label(AudioFormat)}  ·  {(AudioFormat != "mp3" ? "sem recodificar" : BestQuality ? "VBR · melhor disponível" : $"{Quality} kbps")}{(Duration > 0 ? $"  ·  {FormatDuration(Duration)}" : "")}";
     [JsonIgnore] public bool HasSourceAudio => !string.IsNullOrWhiteSpace(SourceCodec) && SourceCodec != "none";
     [JsonIgnore] public string SourceAudioText => !HasSourceAudio ? "" : $"Fonte: {(SourceCodec == "opus" ? "Opus" : SourceCodec!.StartsWith("mp4a", StringComparison.Ordinal) ? "AAC" : SourceCodec)}{(SourceBitrate > 0 ? $" · ≈ {SourceBitrate:F1} kbps" : "")}{(SourceSampleRate > 0 ? $" · {SourceSampleRate / 1000:0.#} kHz" : "")}";
     private static string FormatDuration(double seconds)
@@ -98,7 +110,7 @@ public sealed class DownloadJob : ObservableObject
         var duration = TimeSpan.FromSeconds(seconds);
         return duration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}" : $"{duration.Minutes}:{duration.Seconds:00}";
     }
-    [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => "Finalizando o MP3…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
+    [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => AudioFormat == "mp3" ? "Convertendo e gravando tags…" : "Preparando áudio original…", JobStatus.Verifying => "Verificando o arquivo…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
     [JsonIgnore] public string ActionIcon => CanPause ? "Pause" : CanResume ? "Play" : CanRetry ? "Retry" : "Folder";
@@ -108,13 +120,14 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string ReorderAccessibleName => $"Reordenar: {Title}";
     [JsonIgnore] public string ProgressAccessibleName => $"Download: {Title}";
     [JsonIgnore] public string StatusAccessibleName => $"{Title}: {StatusText}";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
-    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, RootDestination = RootDestination, PlaylistId = PlaylistId, PlaylistTitle = PlaylistTitle, OutputVersion = OutputVersion, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(MetadataSummary)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
+    public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, AudioFormat = AudioFormat, EmbedCover = EmbedCover, NumberTracks = NumberTracks, NamingPattern = NamingPattern, TrackNumber = TrackNumber, MetadataSummary = MetadataSummary, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, RootDestination = RootDestination, PlaylistId = PlaylistId, PlaylistTitle = PlaylistTitle, OutputVersion = OutputVersion, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {
-        var metadataChanged = Title != source.Title || Channel != source.Channel || Duration != source.Duration || Quality != source.Quality || BestQuality != source.BestQuality || SourceCodec != source.SourceCodec || SourceBitrate != source.SourceBitrate || SourceSampleRate != source.SourceSampleRate || FailureKind != source.FailureKind;
+        var metadataChanged = AudioFormat != source.AudioFormat || MetadataSummary != source.MetadataSummary || Title != source.Title || Channel != source.Channel || Duration != source.Duration || Quality != source.Quality || BestQuality != source.BestQuality || SourceCodec != source.SourceCodec || SourceBitrate != source.SourceBitrate || SourceSampleRate != source.SourceSampleRate || FailureKind != source.FailureKind;
         Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
         Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
+        AudioFormat = source.AudioFormat; EmbedCover = source.EmbedCover; NumberTracks = source.NumberTracks; NamingPattern = source.NamingPattern; TrackNumber = source.TrackNumber; MetadataSummary = source.MetadataSummary;
         Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
         RootDestination = source.RootDestination; PlaylistId = source.PlaylistId; PlaylistTitle = source.PlaylistTitle; OutputVersion = source.OutputVersion;
         FailureKind = source.FailureKind; Diagnostic = source.Diagnostic;
