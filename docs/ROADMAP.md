@@ -15,6 +15,12 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 
 Assinatura/certificado, eventual publicação na loja e etapa 8 adiados pelo proprietário para outra oportunidade. Correções do uso atual continuam independentes dessas expansões.
 
+## Progresso no aviso de atualização — versão 1.3.10 em preparação
+
+- O aviso da tela principal mostra barra, porcentagem e **Cancelar download**, compartilhando os dados com as configurações. Indicação indeterminada enquanto aguarda resposta; a porcentagem acompanha os bytes recebidos. Ações de iniciar/adiar ficam ocultas durante a operação e retornam após cancelamento/falha. O aviso acompanha apenas a operação do aplicativo.
+- Reiniciar a tentativa zera o progresso e descarta callbacks de operações anteriores/canceladas. Layout compacto preservado nos temas claro/escuro e em 640/1220 DIPs. Ensaios usam fluxo HTTP controlado e instalador fictício; nenhuma instalação é executada neste computador.
+- Instalador e release em preparação. Expansões adiadas permanecem adiadas.
+
 ## Correção de vídeo com playlist — versão 1.3.9
 
 - Endereços que contêm vídeo e playlist agora apresentam **Vídeo ou playlist?** imediatamente, inclusive com **Colou, baixou** ativado, prévia e envio pelo Chrome. A pergunta precede a análise da lista e qualquer transferência. **Só este vídeo** usa o endereço avulso; **Playlist** consulta até 100 faixas e mantém a confirmação da seleção.

@@ -2,6 +2,10 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.10 — progresso no aviso da tela principal
+
+Barra, porcentagem e cancelamento no aviso de atualização, sincronizados com as configurações. Teste HTTP controlado aguarda antes dos primeiros bytes, transfere 25%, mantém a operação ativa ao trocar de painel e simula cancelamento/falha de rede. Confere retorno das ações, remoção do parcial, nova tentativa zerada e nenhuma chamada ao instalador. Layout conferido nos temas claro/escuro em 640/1220 DIPs, mantendo a densidade dos componentes. Instalador e release em preparação; instalação manual pelo proprietário.
+
 ## Atualização 1.3.9 — escolha de vídeo ou playlist
 
 Em 29/10/2026, endereços mistos passaram a exigir escolha antes da análise/download, incluindo início automático e extensão. Regressões cobrem seleção explícita, vídeo avulso sem lista, cancelamento/Esc, troca de link, falha da lista com recuperação pelo vídeo, contexto da playlist no host nativo e proteção da entrada em edição. 191 testes .NET locais e oito Node aprovados; Chromium confirma encaminhamento de Mix/lista e mudança de playlist no mesmo vídeo. Layout do cartão conferido em 640/1220 DIPs e nos dois temas, mantendo a densidade dos componentes. Consulta pública de três metadados reconheceu o Mix informado pelo proprietário, sem baixar mídia. [Registro](validation/entry-1.3.9.json).

@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.9-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.10-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg/ffprobe 9.0.2 e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -49,6 +49,8 @@ Vídeos avulsos enviados pela extensão entram em segundo plano; **Ver na fila**
 ## Atualizar
 
 Em **Configurações → Atualizações do YTMusicRush**, consulte e baixe novas versões sem sair do app. A consulta ao abrir vem ativada. Releases privadas usam sua sessão local do GitHub CLI ou um token de leitura protegido pelo Windows. O pacote é validado antes da execução; a fila é pausada e salva, o instalador fecha o app e o reabre após concluir.
+
+O aviso de atualização da tela principal também mostra barra e porcentagem do download, além de **Cancelar download**. Progresso e cancelamento são compartilhados com as configurações; enquanto aguarda a resposta do servidor, a barra é indeterminada. Cancelamento ou falha permite tentar novamente pelo mesmo cartão.
 
 **Ferramentas e diagnóstico** também consulta e atualiza FFmpeg/ffprobe como um conjunto, com SHA-256, teste de execução e restauração do conjunto anterior. A manutenção exige fila pausada. Veja [acesso, recuperação e detalhes das atualizações](docs/UPDATES.md).
 
