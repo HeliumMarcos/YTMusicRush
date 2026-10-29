@@ -58,7 +58,7 @@ public sealed class DownloadJob : ObservableObject
     public string Id { get; set; } = Guid.NewGuid().ToString("D");
     public string Url { get; set; } = "";
     private string _title = "Encontrando sua música…";
-    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(SelectionAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
+    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(SelectionAccessibleName)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private string _channel = "YouTube";
     public string Channel { get => _channel; set => Set(ref _channel, value); }
     private string? _thumbnail;
@@ -121,8 +121,9 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string CancelAccessibleName => $"Cancelar download: {Title}";
     [JsonIgnore] public string ReorderAccessibleName => $"Reordenar: {Title}";
     [JsonIgnore] public string ProgressAccessibleName => $"Download: {Title}";
+    [JsonIgnore] public string RecoveryAccessibleName => $"{RecoveryLabel}: {Title}";
     [JsonIgnore] public string StatusAccessibleName => $"{Title}: {StatusText}";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(MetadataSummary)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(MetadataSummary)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
     public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, AudioFormat = AudioFormat, EmbedCover = EmbedCover, NumberTracks = NumberTracks, NamingPattern = NamingPattern, TrackNumber = TrackNumber, MetadataSummary = MetadataSummary, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, RootDestination = RootDestination, PlaylistId = PlaylistId, PlaylistTitle = PlaylistTitle, OutputVersion = OutputVersion, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {

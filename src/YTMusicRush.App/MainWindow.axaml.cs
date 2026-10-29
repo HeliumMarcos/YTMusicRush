@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel, bool initialize, bool startInBackground = false)
     {
         InitializeComponent(); _vm = viewModel; DataContext = viewModel;
+        UrlInput.AddHandler(KeyDownEvent, OnUrlKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         if (startInBackground) { ShowActivated = false; ShowInTaskbar = false; }
         AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, args) => { if (!_vm.IsSettingsOpen && args.Source is Control control) _lastMainFocus = control; });
@@ -38,6 +39,8 @@ public partial class MainWindow : Window
         _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName == nameof(MainViewModel.InputError) && _vm.HasInputError)
+                Dispatcher.UIThread.Post(() => { if (!_vm.IsSettingsOpen && _vm.HasInputError) { var error = this.FindControl<TextBlock>("InputErrorText")!; error.BringIntoView(); error.Focus(); } }, DispatcherPriority.Loaded);
             if (args.PropertyName is nameof(MainViewModel.HasRecovered) or nameof(MainViewModel.IsSelecting)) ApplyAdaptiveLayout();
             if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen))
             {
@@ -119,6 +122,8 @@ public partial class MainWindow : Window
     }
     private void OnWindowKeyDown(object? sender, KeyEventArgs args)
     {
+        // Let the selector dismiss its popup before handling Escape for the surrounding panel.
+        if (args.Key == Key.Escape && this.GetVisualDescendants().OfType<ComboBox>().Any(c => c.IsDropDownOpen)) return;
         if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.OemComma) { if (!_vm.IsSettingsOpen) _vm.OpenSettings(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.L) { UrlInput.Focus(); UrlInput.SelectAll(); UrlInput.BringIntoView(); args.Handled = true; }
@@ -142,7 +147,7 @@ public partial class MainWindow : Window
     }
     private void OnFocusInput(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { UrlInput.Focus(); UrlInput.BringIntoView(); }
     private DownloadJob? Track(object? sender) => (sender as Control)?.Tag is string id ? _vm.Jobs.FirstOrDefault(j => j.Id == id) : null;
-    private void OnTrackMenu(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (sender is Button button) button.ContextMenu?.Open(button); }
+    private void OnTrackMenu(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (sender is Button button && button.ContextMenu is { } menu) { menu.PlacementTarget = button; menu.Open(button); } }
     private void OnOpenTrackSource(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.OpenSource(job); }
     private void OnOpenTrackFile(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.OpenFile(job); }
     private void OnRecoverTrack(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (Track(sender) is { } job) _vm.Recover(job); }

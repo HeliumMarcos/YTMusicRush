@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,6 +16,28 @@ namespace YTMusicRush.Tests;
 [Collection("Avalonia UI")]
 public sealed class EntryUiTests
 {
+    [AvaloniaFact]
+    public async Task EnterValidatesEntryAndShiftEnterAddsAnotherLine()
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); await Initialize(vm, temp.Path, new Metadata());
+        var window = new MainWindow(vm, false); window.Show(); Render(); var input = window.FindControl<TextBox>("UrlBox")!; input.Focus(); vm.Url = "invalid"; Render();
+        window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); Render();
+        Assert.True(vm.HasInputError); Assert.DoesNotContain('\n', vm.Url); Assert.True(window.FindControl<TextBlock>("InputErrorText")!.IsFocused);
+        window.KeyPress(Avalonia.Input.Key.L, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.L, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.None, null); Render(); Assert.True(input.IsFocused);
+        window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.Shift, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.Shift, Avalonia.Input.PhysicalKey.None, null); Render();
+        Assert.Contains('\n', vm.Url);
+        vm.Url = Url(1); Render(); window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); Render();
+        Assert.Single(vm.Jobs); Assert.Empty(vm.Url); window.Close();
+    }
+    [AvaloniaFact]
+    public async Task ControlVPasteUsesAutoDownloadPreference()
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); await Initialize(vm, temp.Path, new Metadata()); vm.Settings.AutoPaste = true;
+        var window = new MainWindow(vm, false); window.Show(); Render(); window.FindControl<TextBox>("UrlBox")!.Focus(); await window.Clipboard!.SetTextAsync(Url(1));
+        window.KeyPress(Avalonia.Input.Key.V, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.V, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.None, null);
+        for (var i = 0; i < 100 && vm.Jobs.Count == 0; i++) { await Task.Delay(5, TestContext.Current.CancellationToken); Render(); }
+        Assert.Single(vm.Jobs); Assert.Empty(vm.Url); window.Close();
+    }
     private static string Url(int i) => "https://www.youtube.com/watch?v=" + i.ToString("D11");
     private static void Render() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     private sealed class Health : IProcessRunner { public Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> args, Action<string>? line, CancellationToken token) => Task.FromResult(new ProcessResult(0, "2026.10.26", "")); }

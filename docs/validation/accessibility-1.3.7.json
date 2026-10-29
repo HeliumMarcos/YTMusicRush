@@ -1,0 +1,21 @@
+{
+  "date": "2026-10-29",
+  "appVersion": "1.3.7",
+  "screenReader": "NVDA 2026.3 AMD64 portable",
+  "nvdaSha256": "a8a87cb823da0c62cfbae4a444ae5ae238d54dc82ad6d46d3fdb3fef082799b2",
+  "nvdaSignature": "Valid — NV Access Limited",
+  "inspectionMethod": "Visual review of actual NVDA Speech Viewer output in Portuguese; silence synthesizer; isolated native window using production MainWindow controls",
+  "themesReviewed": ["dark", "light"],
+  "inputFocusAndHelp": true,
+  "settingsKeyboardNavigation": true,
+  "selectorEscapePreservesSettings": true,
+  "invalidLinkFocusAndCorrectionHelp": true,
+  "songActionNamesAndFailureDescription": true,
+  "keyboardMenuAnchoredToSongButton": true,
+  "localDotnetTestsPassed": 181,
+  "nodeTestsPassed": 7,
+  "chromiumFixturePassed": true,
+  "applicationInstallerExecuted": false,
+  "installedApplicationVersionKept": "1.3.6",
+  "limitations": ["No audible synthesis or Braille review", "Manual review is limited to the documented main flows", "No production YouTube media downloaded during accessibility review"]
+}

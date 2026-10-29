@@ -2,6 +2,10 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.7 — conclusão da revisão principal com NVDA
+
+Em 29/10/2026, revisão dos fluxos principais com NVDA 2026.3 portátil e Visualizador da Fala, usando os controles reais em janela e perfil isolados. Corrigidos envio com Enter, quebra de linha com Shift+Enter, colagem com Ctrl+V, Escape em seletores, foco do erro de entrada, posição de menus e contexto das ações de recuperação. 181 testes .NET e sete Node aprovados, além da fixture Chromium. [Roteiro e limites](ACCESSIBILITY.md), [registro](validation/accessibility-1.3.7.json). Nesta entrega, o instalador não é executado no computador do proprietário; a instalação será manual.
+
 ## Atualização 1.3.2 — barra de título, layout e acessibilidade
 
 - 105 testes .NET aprovados. A barra usa três botões de 40 × 32 DIPs com ícones vetoriais de 16 × 16 centralizados; regressões verificam geometria, ações de minimizar/maximizar/restaurar/fechar e nome acessível de restaurar.

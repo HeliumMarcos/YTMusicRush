@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.6-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.7-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -88,7 +88,7 @@ Os workflows do GitHub verificam a solução e permitem gerar o instalador como 
 O [plano de melhorias por etapas](docs/ROADMAP.md) acompanha a evolução do app. A versão 1.2.0 entrega a primeira etapa: identidade azul e correções de integridade da fila, thumbnails, duração e mensagens de erro.
 A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade configurável. A versão 1.3.6 implementa a etapa 7: atualização interna por releases privadas, fechamento/reabertura pelo instalador, atualização conjunta de FFmpeg/ffprobe e integração do Chrome em segundo plano. Assinatura de código depende de certificado; a publicação na loja permanece uma possibilidade sujeita a preparação e revisão.
 
-A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa 3. A revisão manual com NVDA continua pendente; a árvore nativa de UI Automation e os automation peers foram verificados.
+A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa 3. A versão 1.3.7 conclui a revisão dos fluxos principais com o Visualizador da Fala do NVDA: corrige Enter/Shift+Enter/Ctrl+V, Escape em seletores, foco do erro de entrada e contexto das ações de recuperação. O menu da música fica junto ao botão também pelo teclado. A densidade compacta permanece. Veja [escopo e resultados da revisão](docs/ACCESSIBILITY.md).
 
 A versão 1.3.3 entrega a etapa 4: gestão da fila, ações em lote, pesquisa, ordenação, limpeza com desfazer e avisos agrupados, preservando as dimensões compactas. O ensaio automatizado com 1.000 registros verifica virtualização e seleção.
 

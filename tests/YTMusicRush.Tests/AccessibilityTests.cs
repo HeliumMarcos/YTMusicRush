@@ -20,6 +20,37 @@ namespace YTMusicRush.Tests;
 public sealed class AccessibilityTests
 {
     [AvaloniaFact]
+    public async Task SongMenuOpenedFromKeyboardIsAnchoredToItsButton()
+    {
+        await using var vm = new MainViewModel(); var job = new DownloadJob { Title = "Música no teclado", Status = JobStatus.Paused };
+        vm.Jobs.Add(job); vm.VisibleJobs.Add(job); var window = new MainWindow(vm, false); window.Show(); Render();
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TrackMenuButton"); button.Focus(); Press(window, Key.Space); Render();
+        Assert.True(button.ContextMenu!.IsOpen); Assert.Equal(PlacementMode.BottomEdgeAlignedRight, button.ContextMenu.Placement); Assert.Equal(button, button.ContextMenu.PlacementTarget);
+        button.ContextMenu.Close(); Render(); window.Close();
+    }
+    [AvaloniaTheory]
+    [InlineData("AudioFormatBox")] [InlineData("AudioNamingBox")] [InlineData("ConcurrentDownloadsOption")]
+    public async Task EscapeDismissesSettingsSelectorBeforeClosingPanel(string selectorName)
+    {
+        await using var vm = new MainViewModel(); var window = new MainWindow(vm, false); window.Show(); Render();
+        vm.OpenSettings(); Render(); vm.DraftLight = true;
+        var selector = window.FindControl<ComboBox>(selectorName)!; selector.Focus(); selector.IsDropDownOpen = true; Render();
+        Press(window, Key.Escape); Render();
+        Assert.True(vm.IsSettingsOpen); Assert.True(vm.DraftLight); Assert.False(selector.IsDropDownOpen); Assert.True(selector.IsKeyboardFocusWithin);
+        Press(window, Key.Escape); Render(); Assert.False(vm.IsSettingsOpen); Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
+        window.Close();
+    }
+    [AvaloniaFact]
+    public async Task RecoveryActionsIncludeSongAndErrorAndFollowMetadataChanges()
+    {
+        await using var vm = new MainViewModel(); var job = new DownloadJob { Title = "Primeira música", Status = JobStatus.Error, Error = "Sem conexão.", FailureKind = DownloadFailureKind.Network };
+        vm.Jobs.Add(job); vm.VisibleJobs.Add(job); var window = new MainWindow(vm, false); window.Show(); Render();
+        var action = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TrackRecoveryButton"); var peer = ControlAutomationPeer.CreatePeerForElement(action);
+        Assert.Equal("Abrir no YouTube: Primeira música", peer.GetName()); Assert.Equal(job.Error, peer.GetHelpText());
+        job.Title = "Título identificado"; job.FailureKind = DownloadFailureKind.DiskFull; job.Error = "Espaço insuficiente."; job.RefreshMetadata(); Render();
+        Assert.Equal("Ver pasta: Título identificado", peer.GetName()); Assert.Equal(job.Error, peer.GetHelpText()); window.Close();
+    }
+    [AvaloniaFact]
     public void TextAndSemanticColorsMeetContrastInBothThemes()
     {
         static double Luminance(Color color) { static double Linear(byte value) { var v = value / 255d; return v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4); } return .2126 * Linear(color.R) + .7152 * Linear(color.G) + .0722 * Linear(color.B); }
