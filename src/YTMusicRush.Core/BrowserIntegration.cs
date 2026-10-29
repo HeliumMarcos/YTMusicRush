@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace YTMusicRush.Core;
 
 public sealed record BrowserRequest(string Action, string? Url = null, string? RequestId = null);
-public sealed record BrowserReply(bool Ok, string Message, string? Version = null, string? ExtensionDirectory = null);
+public sealed record BrowserReply(bool Ok, string Message, string? Version = null, string? ExtensionDirectory = null, bool RequiresChoice = false);
 
 public static class BrowserIntegration
 {
@@ -22,8 +22,8 @@ public static class BrowserIntegration
         if (request.Action == "ping") return new("ping");
         if (request.Action == "show" && Guid.TryParseExact(request.RequestId, "D", out var showId)) return new("show", RequestId: showId.ToString("D"));
         if (request.Action != "download" || !Guid.TryParseExact(request.RequestId, "D", out var id) || request.Url?.Length > 2048) return null;
-        var video = YouTubeLink.Parse(request.Url)?.VideoUrl;
-        return video is null ? null : new("download", video, id.ToString("D"));
+        var parsed = YouTubeLink.Parse(request.Url);
+        return parsed?.VideoUrl is null ? null : new("download", parsed.Url, id.ToString("D"));
     }
 }
 

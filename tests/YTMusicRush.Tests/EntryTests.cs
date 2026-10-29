@@ -69,6 +69,18 @@ public sealed class EntryTests
         Assert.Contains("--skip-download", runner.Args!); Assert.Contains("--flat-playlist", runner.Args!); Assert.Contains("1:101", runner.Args!);
     }
     [Fact]
+    public async Task MixKeepsItsSeedForPlaylistAnalysisAndVideoChoiceUsesOnlyTheCurrentVideo()
+    {
+        var link = YouTubeLink.Parse("https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2")!;
+        var runner = new Reply("{\"entries\":[],\"title\":\"Mix\"}");
+        await new MediaCatalog(Tools, runner).InspectAsync(link, true, TestContext.Current.CancellationToken);
+        Assert.Equal("https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w", runner.Args![^1]);
+        Assert.Contains("--yes-playlist", runner.Args); Assert.Contains("--skip-download", runner.Args); Assert.Contains("1:101", runner.Args);
+        var video = new Reply("{\"id\":\"pFspg6nkuRk\",\"title\":\"Vídeo\"}");
+        await new MediaCatalog(Tools, video).InspectAsync(link, false, TestContext.Current.CancellationToken);
+        Assert.Equal("https://www.youtube.com/watch?v=pFspg6nkuRk", video.Args![^1]); Assert.Contains("--no-playlist", video.Args); Assert.DoesNotContain("--yes-playlist", video.Args);
+    }
+    [Fact]
     public async Task PreviewRejectsUntrustedThumbnailAndReportsTimeoutCancellation()
     {
         var runner = new Reply("{\"id\":\"00000000001\",\"title\":\"One\",\"thumbnail\":\"https://evil.example/a.png\"}");

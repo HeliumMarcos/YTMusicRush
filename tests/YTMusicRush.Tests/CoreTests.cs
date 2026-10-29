@@ -24,11 +24,15 @@ public sealed class CoreTests
     [InlineData("--exec cmd")]
     [InlineData("https://youtu.be/abc")]
     public void RejectsUnsafeLinks(string url) => Assert.Null(YouTubeLink.Parse(url));
-    [Fact]
-    public void PlaylistPreservesCurrentTrack()
+    [Theory]
+    [InlineData("PL1234567890abc")]
+    [InlineData("RDGMEMFDHdtbQF5jLxlUZMleBN_w")]
+    public void PlaylistPreservesCurrentTrack(string list)
     {
-        var parsed = YouTubeLink.Parse("https://youtube.com/watch?v=BaW_jenozKc&list=PL1234567890abc")!;
+        var parsed = YouTubeLink.Parse($"https://youtube.com/watch?v=BaW_jenozKc&list={list}&index=2&t=10")!;
         Assert.True(parsed.IsPlaylist); Assert.NotNull(parsed.VideoUrl);
+        Assert.Equal($"https://www.youtube.com/watch?v=BaW_jenozKc&list={list}", parsed.Url);
+        Assert.Equal(parsed, YouTubeLink.Parse(parsed.Url));
         Assert.Null(YouTubeLink.Parse("https://youtube.com/playlist?list=PL1234567890abc")!.VideoUrl);
     }
     [Fact]

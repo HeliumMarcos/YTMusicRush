@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private CancellationTokenSource? _toastDelay;
     private bool _disposed;
     private string _url = "";
-    public string Url { get => _url; set { if (Set(ref _url, value)) { CancelEntry(); InputError = ""; DownloadCommand.Refresh(); } } }
+    public string Url { get => _url; set { if (Set(ref _url, value)) { CancelEntry(); InputError = ""; if (YouTubeLink.Parse(value) is { IsPlaylist: true, VideoUrl: not null } mixed) Playlist = mixed; DownloadCommand.Refresh(); } } }
     private string _inputError = "";
     public string InputError { get => _inputError; set { if (Set(ref _inputError, value)) Raise(nameof(HasInputError)); } }
     public bool HasInputError => InputError.Length > 0;
@@ -75,7 +75,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool HasToast => Toast.Length > 0;
     public bool ToastIsError { get; private set; }
     private YouTubeLink? _playlist;
-    public YouTubeLink? Playlist { get => _playlist; set { if (Set(ref _playlist, value)) { Raise(nameof(HasPlaylist)); Raise(nameof(PlaylistHasVideo)); } } }
+    public YouTubeLink? Playlist { get => _playlist; private set { if (Set(ref _playlist, value)) { Raise(nameof(HasPlaylist)); Raise(nameof(PlaylistHasVideo)); RaiseReview(); } } }
     public bool HasPlaylist => Playlist is not null;
     public bool PlaylistHasVideo => Playlist?.VideoUrl is not null;
     public ObservableCollection<DownloadJob> Jobs { get; } = [];
@@ -113,15 +113,15 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         _releaseClient = releaseClient ?? ReleaseTransport.CreateClient(); _installerLauncher = installerLauncher ?? LaunchVerifiedInstaller;
         InitializeQueueCommands();
         InitializeEntryCommands(); InitializeProfileCommands(); InitializeUpdateCommands();
-        DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && !IsAnalyzing && IsReady && !string.IsNullOrWhiteSpace(Url) && (!HasEntryReview || CanEnqueueReview));
+        DownloadCommand = new(() => Run(SubmitAsync), () => !HasPlaylist && !IsAdding && !IsAnalyzing && IsReady && !string.IsNullOrWhiteSpace(Url) && (!HasEntryReview || CanEnqueueReview));
         OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
         SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); SetTheme(_draft.Theme); });
         ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme switch { "dark" => "light", "light" => "system", _ => "dark" }; ApplyTheme(); await SaveAsync(); }));
         OpenFolderCommand = new(() => OpenFolder());
         ClearCommand = new(ClearFinished);
         AllCommand = new(() => Filter = "all"); ActiveCommand = new(() => Filter = "active"); CompletedCommand = new(() => Filter = "completed");
-        OnlyTrackCommand = new(() => { if (YouTubeLink.Parse(Url)?.VideoUrl is { } video && _queue is not null) FinishEntry(_queue.EnqueueEntries([new(video, "Encontrando sua música…")], Settings)); });
-        PlaylistCommand = new(() => Run(() => InspectEntryAsync(true)));
+        OnlyTrackCommand = new(DownloadOnlyTrack, () => CanChooseEntrySource && (PlaylistHasVideo || ReviewHasVideo));
+        PlaylistCommand = new(() => Run(() => InspectEntryAsync(true)), () => CanChooseEntrySource && HasPlaylist);
         CancelPlaylistCommand = new(CancelEntry);
         ResumeRecoveredCommand = new(() => { if (!IsReady || _queue is null) return; foreach (var job in _queue.Snapshot.Where(job => job.CanResume)) _queue.Control(job.Id, "resume"); RecoveredCount = 0; });
     }
@@ -154,11 +154,20 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public Task SubmitAsync() => SubmitEntryAsync();
     public async Task<BrowserReply> ReceiveBrowserDownloadAsync(string url, CancellationToken token = default)
     {
-        var video = YouTubeLink.Parse(url)?.VideoUrl;
-        if (video is null) return new(false, "Abra um vídeo do YouTube para baixar MP3.");
+        var parsed = YouTubeLink.Parse(url);
+        if (parsed?.VideoUrl is not { } video) return new(false, "Abra um vídeo do YouTube para baixar MP3.");
         if (_disposed || !IsReady || _queue is null) return new(false, "O aplicativo ainda não está pronto. Aguarde e tente novamente.");
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (parsed.IsPlaylist)
+            {
+                if (IsAdding || IsAnalyzing || !string.IsNullOrWhiteSpace(Url) && !(HasPlaylist && Playlist?.Url == parsed.Url))
+                    return new(false, "Conclua ou cancele o link em edição no aplicativo antes de enviar outro.");
+                Url = parsed.Url;
+                var choiceMessage = "Escolha no aplicativo: só este vídeo ou playlist.";
+                ShowToast(choiceMessage); return new(true, choiceMessage, RequiresChoice: true);
+            }
             var result = await _queue.EnqueueDetailedAsync(video, token: token);
             Filter = "all"; SyncJobs(); await SaveAsync();
             var message = result.Added > 0 ? "Música adicionada à fila do YTMusicRush." : result.Message;

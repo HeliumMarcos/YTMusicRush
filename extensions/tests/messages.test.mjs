@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { authorizedMessage, videoUrl } from "../chrome/youtube.js";
+import { authorizedMessage, videoUrl, downloadUrl } from "../chrome/youtube.js";
 
 const extensionId = "fdjdjedbnfebocdbjfkpildhcmcobmjc";
 const helpUrl = `chrome-extension://${extensionId}/options.html`;
@@ -12,7 +12,7 @@ const message = { type: "DOWNLOAD", url, requestId: "ae0651ba-2cd7-4622-bcb7-66c
 
 test("only current YouTube video requests reach the native host", () => {
   assert.ok(authorizedMessage(message, sender, extensionId, helpUrl, url));
-  assert.ok(authorizedMessage({ ...message, url: url + "&list=PL1234567890abc" }, sender, extensionId, helpUrl, url));
+  assert.ok(authorizedMessage({ ...message, url: url + "&list=PL1234567890abc" }, sender, extensionId, helpUrl, url + "&list=PL1234567890abc"));
   assert.equal(authorizedMessage({ ...message, url: "https://youtube.com/watch?v=BaW_jenozKc" }, sender, extensionId, helpUrl, url), false);
   for (const change of [{ id: "other" }, { url: "https://example.com" }, { frameId: 1 }])
     assert.equal(authorizedMessage(message, { ...sender, ...change }, extensionId, helpUrl, url), false);
@@ -31,6 +31,15 @@ test("connection checks are limited to the extension help page", () => {
   assert.ok(authorizedMessage({ type: "PING" }, { id: extensionId, url: helpUrl }, extensionId, helpUrl));
   assert.equal(authorizedMessage({ type: "PING" }, sender, extensionId, helpUrl), false);
   assert.equal(authorizedMessage(message, { id: extensionId, url: helpUrl }, extensionId, helpUrl), false);
+});
+test("mixed links preserve the playlist and seed, and same-video playlist changes reject stale requests", () => {
+  const input = "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2";
+  const canonical = "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w";
+  assert.equal(downloadUrl(input), canonical); assert.equal(videoUrl(input), "https://www.youtube.com/watch?v=pFspg6nkuRk");
+  assert.ok(authorizedMessage({ ...message, url: canonical }, sender, extensionId, helpUrl, input));
+  for (const other of [videoUrl(input), videoUrl(input) + "&list=PL1234567890abc"])
+    assert.equal(authorizedMessage({ ...message, url: other }, sender, extensionId, helpUrl, input), false);
+  assert.equal(downloadUrl(url + "&list=bad"), url); assert.equal(downloadUrl("https://evil.test/watch?v=pFspg6nkuRk"), null);
 });
 test("show queue requires an authorized YouTube tab and a valid request id", () => {
   const request = { type: "SHOW_QUEUE", requestId: message.requestId };

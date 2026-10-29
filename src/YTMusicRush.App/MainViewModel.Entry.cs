@@ -26,6 +26,7 @@ public sealed partial class MainViewModel
     public bool IsPlaylistReview => _entrySelection?.PlaylistId is not null;
     public bool IsVideoReview => HasEntryReview && !IsPlaylistReview;
     public bool ReviewHasVideo => IsPlaylistReview && YouTubeLink.Parse(Url)?.VideoUrl is not null;
+    private bool CanChooseEntrySource => !_disposed && IsReady && !IsAdding && !IsAnalyzing && _queue is not null;
     public string ReviewTitle => _entrySelection?.Title ?? "";
     public string ReviewHint => IsPlaylistReview ? $"{EntryChoices.Count(c => c.Selected)} selecionada(s) · {EntryChoices.Count(c => !c.Available)} indisponível(is) identificado(s)." + (_entrySelection?.IsTruncated == true ? " Mostrando somente as primeiras 100 faixas." : "") : EntryChoices.FirstOrDefault()?.Entry is { } e ? $"{e.Channel}" + (e.Duration > 0 ? $" · {TimeSpan.FromSeconds(e.Duration):m\\:ss}" : "") : "";
     public string ReviewCaution => "A disponibilidade pode mudar no YouTube. Links em lote: um por linha, até 100 vídeos; playlists são escolhidas separadamente.";
@@ -55,6 +56,7 @@ public sealed partial class MainViewModel
         foreach (var name in new[] { nameof(HasEntryReview), nameof(IsPlaylistReview), nameof(IsVideoReview), nameof(ReviewHasVideo), nameof(ReviewTitle), nameof(ReviewHint), nameof(ReviewThumbnail), nameof(CanEnqueueReview) }) Raise(name);
         EnqueueReviewCommand?.Refresh();
         Raise(nameof(DownloadLabel)); DownloadCommand?.Refresh();
+        OnlyTrackCommand?.Refresh(); PlaylistCommand?.Refresh();
     }
     private void OnEntryChoiceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) { if (args.PropertyName == nameof(EntryChoice.Selected)) { Raise(nameof(ReviewHint)); Raise(nameof(CanEnqueueReview)); EnqueueReviewCommand.Refresh(); DownloadCommand.Refresh(); } }
     private void CancelEntry()
@@ -64,6 +66,7 @@ public sealed partial class MainViewModel
     public async Task InspectEntryAsync(bool playlist)
     {
         var parsed = YouTubeLink.Parse(Url); if (_queue is null || parsed is null || !IsReady) return;
+        if (!playlist && parsed is { IsPlaylist: true, VideoUrl: not null }) { CancelEntry(); Playlist = parsed; return; }
         CancelEntry(); var revision = _entryRevision; var input = Url; var previous = _analysisTask;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_saveShutdown.Token); _analysisCancellation = cancellation;
         IsAnalyzing = true; InputError = "";
@@ -80,7 +83,7 @@ public sealed partial class MainViewModel
                 RaiseReview();
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { if (revision == _entryRevision && !_disposed) InputError = ex is IOException ? ex.Message : "Não foi possível analisar o link. Confira sua conexão e tente novamente."; }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { if (revision == _entryRevision && !_disposed) { InputError = ex is IOException ? ex.Message : "Não foi possível analisar o link. Confira sua conexão e tente novamente."; if (parsed is { IsPlaylist: true, VideoUrl: not null }) Playlist = parsed; } }
             finally { cancellation.Dispose(); if (ReferenceEquals(_analysisCancellation, cancellation)) { _analysisCancellation = null; IsAnalyzing = false; } }
         }
         _analysisTask = Inspect(); await _analysisTask;
@@ -99,8 +102,10 @@ public sealed partial class MainViewModel
     private async Task SubmitEntryAsync()
     {
         if (IsAdding || IsAnalyzing || !IsReady || _queue is null) return;
+        if (HasPlaylist) return;
         if (HasEntryReview) { EnqueueReview(); return; }
         var parsed = YouTubeLink.Parse(Url);
+        if (parsed is { IsPlaylist: true, VideoUrl: not null }) { Playlist = parsed; return; }
         if (parsed?.IsPlaylist == true) { await InspectEntryAsync(true); return; }
         if (parsed?.VideoUrl is { } video)
         {
@@ -110,6 +115,13 @@ public sealed partial class MainViewModel
         if (batch.Entries.Count == 0) { InputError = batch.Playlists > 0 ? "Cole uma playlist de cada vez para escolher as músicas." : "Link não reconhecido. Cole um link do YouTube ou um vídeo por linha."; return; }
         IsAdding = true;
         try { var result = _queue.EnqueueEntries(batch.Entries, Settings); FinishEntry(result with { Invalid = result.Invalid + batch.Invalid }, (batch.Playlists > 0 ? $" {batch.Playlists} playlist(s) ignorada(s); cole-as separadamente para escolher as faixas." : "") + (batch.Overflow > 0 ? $" {batch.Overflow} link(s) além do limite de 100 não foram adicionados." : "")); }
+        finally { IsAdding = false; }
+    }
+    private void DownloadOnlyTrack()
+    {
+        if (!CanChooseEntrySource || !(PlaylistHasVideo || ReviewHasVideo) || YouTubeLink.Parse(Url)?.VideoUrl is not { } video) return;
+        IsAdding = true;
+        try { FinishEntry(_queue!.EnqueueEntries([new(video, "Encontrando sua música…")], Settings)); }
         finally { IsAdding = false; }
     }
     public void OpenFile(DownloadJob job)

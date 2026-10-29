@@ -1,0 +1,43 @@
+{
+  "visualThemes": [
+    "light",
+    "dark"
+  ],
+  "visualWidths": [
+    640,
+    1220
+  ],
+  "nodePassed": 8,
+  "chromium": {
+    "extensionId": "fdjdjedbnfebocdbjfkpildhcmcobmjc",
+    "button": true,
+    "compactRightAlignedAboveVideo": true,
+    "gapPixels": 8,
+    "theaterMode": true,
+    "fullscreenHidden": true,
+    "untrustedClickIgnored": true,
+    "spaNavigation": true,
+    "spaDownloadForwarded": true,
+    "mixedLinksForwarded": true,
+    "sameVideoPlaylistChange": true,
+    "reinsertion": true,
+    "nonVideoRemoved": true,
+    "nativeDownloadRequested": false,
+    "liveYouTube": false
+  },
+  "publicMetadata": {
+    "sampleEntries": 3,
+    "mediaDownloaded": false,
+    "url": "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2",
+    "title": "Mix - Music of Brazil"
+  },
+  "version": "1.3.9",
+  "date": "2026-10-29",
+  "dotnetLocal": {
+    "skipped": 0,
+    "realAudioTools": true,
+    "passed": 191,
+    "failed": 0
+  },
+  "installerExecuted": false
+}

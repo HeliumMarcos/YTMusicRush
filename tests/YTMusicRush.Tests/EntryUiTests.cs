@@ -39,13 +39,17 @@ public sealed class EntryUiTests
         Assert.Single(vm.Jobs); Assert.Empty(vm.Url); window.Close();
     }
     private static string Url(int i) => "https://www.youtube.com/watch?v=" + i.ToString("D11");
+    private const string MixedUrl = "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2";
     private static void Render() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     private sealed class Health : IProcessRunner { public Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> args, Action<string>? line, CancellationToken token) => Task.FromResult(new ProcessResult(0, "2026.10.26", "")); }
     private sealed class Metadata : IProcessRunner
     {
         public int Downloads;
+        public bool FailPlaylist;
+        public List<IReadOnlyList<string>> Analyses { get; } = [];
         public async Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> args, Action<string>? line, CancellationToken token)
         {
+            if (args.Contains("--dump-single-json")) { Analyses.Add(args); if (FailPlaylist && args.Contains("--flat-playlist")) return new(1, "", "ERROR: This playlist type is unviewable."); }
             if (args.Contains("--dump-single-json")) return new(0, args.Contains("--flat-playlist") ? "{\"title\":\"Playlist de teste\",\"entries\":[{\"id\":\"00000000001\",\"title\":\"Uma música\"},{\"id\":\"00000000002\",\"title\":\"Outra música\"},{\"id\":\"00000000003\",\"title\":\"[Private video]\"}]}" : "{\"id\":\"00000000001\",\"title\":\"Uma música\",\"channel\":\"Artista\",\"duration\":120}", "");
             Interlocked.Increment(ref Downloads); await Task.Delay(Timeout.Infinite, token); return new(0, "", "");
         }
@@ -91,6 +95,61 @@ public sealed class EntryUiTests
         if (Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR") is { } directory) { Directory.CreateDirectory(directory); using var image = window.CaptureRenderedFrame(); image!.Save(Path.Combine(directory, $"playlist-{width}-{light}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
         vm.EnqueueReviewCommand.Execute(null); Assert.Single(vm.Jobs); Assert.Contains("Playlist de teste", vm.Jobs[0].Destination); Assert.Equal("PL111111111111", vm.Jobs[0].PlaylistId); Assert.Contains("1 indisponível", vm.Toast); Assert.Contains("1 faixa(s) não selecionada", vm.Toast);
         Assert.False(vm.HasEntryReview); window.Close();
+    }
+    [AvaloniaFact]
+    public async Task MixedLinkPlaylistChoiceWaitsForTrackSelectionAndAsksAgainAfterReplacement()
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); var runner = new Metadata(); await Initialize(vm, temp.Path, runner);
+        await vm.PasteAsync(MixedUrl); Assert.True(vm.HasPlaylist); Assert.Empty(runner.Analyses); Assert.Empty(vm.Jobs);
+        Assert.True(vm.PlaylistCommand.CanExecute(null)); vm.PlaylistCommand.Execute(null);
+        for (var i = 0; i < 100 && !vm.HasEntryReview; i++) { await Task.Delay(5, TestContext.Current.CancellationToken); Render(); }
+        Assert.True(vm.IsPlaylistReview); Assert.False(vm.HasPlaylist); Assert.Empty(vm.Jobs); Assert.Equal(0, runner.Downloads);
+        Assert.Equal(YouTubeLink.Parse(MixedUrl)!.Url, Assert.Single(runner.Analyses)[^1]);
+        vm.EntryChoices[1].Selected = false; await vm.SubmitAsync(); Assert.Single(vm.Jobs); Assert.Equal("RDGMEMFDHdtbQF5jLxlUZMleBN_w", vm.Jobs[0].PlaylistId);
+        vm.Url = Url(9) + "&list=PL111111111111"; Assert.True(vm.HasPlaylist); Assert.False(vm.HasEntryReview);
+        vm.CancelPlaylistCommand.Execute(null); Assert.False(vm.HasPlaylist); await vm.SubmitAsync(); Assert.True(vm.HasPlaylist); Assert.Single(runner.Analyses);
+        vm.Url = Url(8); Assert.False(vm.HasPlaylist);
+    }
+    [AvaloniaTheory]
+    [InlineData(640, true, true)] [InlineData(1220, false, true)] [InlineData(640, false, false)] [InlineData(1220, true, false)]
+    public async Task MixedLinkAlwaysAsksBeforeAnalysisOrDownloadAndCurrentVideoDoesNotUsePlaylist(int width, bool light, bool autoPaste)
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); var runner = new Metadata(); await Initialize(vm, temp.Path, runner); vm.Settings.AutoPaste = autoPaste;
+        var window = new MainWindow(vm, false) { Width = width, Height = 960, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark }; window.Show(); Render();
+        await vm.PasteAsync(MixedUrl); await vm.SubmitAsync(); await vm.InspectEntryAsync(false); Render();
+        Assert.True(vm.HasPlaylist); Assert.False(vm.HasEntryReview); Assert.Empty(vm.Jobs); Assert.Empty(runner.Analyses); Assert.Equal(0, runner.Downloads);
+        Assert.True(window.FindControl<Border>("PlaylistChoiceCard")!.IsEffectivelyVisible); Assert.True(window.FindControl<TextBlock>("PlaylistChoiceTitle")!.IsFocused);
+        Assert.True(window.FindControl<Button>("ChooseVideoButton")!.IsEffectivelyEnabled); Assert.True(window.FindControl<Button>("ChoosePlaylistButton")!.IsEffectivelyEnabled); Assert.False(vm.DownloadCommand.CanExecute(null));
+        Assert.True(window.FindControl<Border>("DropCard")!.Bounds.Height <= (width < 800 ? 270 : 192));
+        var scroll = window.FindControl<ScrollViewer>("MainScroll")!; Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 1);
+        if (Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR") is { } directory) { Directory.CreateDirectory(directory); using var image = window.CaptureRenderedFrame(); image!.Save(Path.Combine(directory, $"video-or-playlist-{width}-{light}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
+        vm.OnlyTrackCommand.Execute(null); Assert.Equal("https://www.youtube.com/watch?v=pFspg6nkuRk", Assert.Single(vm.Jobs).Url); Assert.Null(vm.Jobs[0].PlaylistId); Assert.Empty(runner.Analyses); Assert.False(vm.HasPlaylist); Assert.Empty(vm.Url); window.Close();
+    }
+    [AvaloniaFact]
+    public async Task MixedLinkEscapeCancelsChoiceAndPlaylistFailureStillAllowsCurrentVideo()
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); var runner = new Metadata { FailPlaylist = true }; await Initialize(vm, temp.Path, runner);
+        var window = new MainWindow(vm, false); window.Show(); vm.Url = MixedUrl; Render();
+        vm.OpenSettings(); Render();
+        window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); Render();
+        Assert.False(vm.IsSettingsOpen); Assert.True(vm.HasPlaylist);
+        window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); window.KeyRelease(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null); Render();
+        Assert.False(vm.HasPlaylist); Assert.True(window.FindControl<TextBox>("UrlBox")!.IsFocused); Assert.Empty(vm.Jobs);
+        await vm.SubmitAsync(); await vm.InspectEntryAsync(true); Render();
+        Assert.True(vm.HasInputError); Assert.True(vm.HasPlaylist); Assert.False(vm.HasEntryReview); Assert.Empty(vm.Jobs); Assert.True(vm.OnlyTrackCommand.CanExecute(null));
+        vm.OnlyTrackCommand.Execute(null); Assert.Equal("https://www.youtube.com/watch?v=pFspg6nkuRk", Assert.Single(vm.Jobs).Url); Assert.Null(vm.Jobs[0].PlaylistId); Assert.Single(runner.Analyses); window.Close();
+    }
+    [AvaloniaFact]
+    public async Task ExtensionMixedLinkRequiresChoiceWithoutOverwritingAnotherEntryOrEnqueueing()
+    {
+        using var temp = new TempDirectory(); await using var vm = new MainViewModel(); var runner = new Metadata(); await Initialize(vm, temp.Path, runner);
+        var window = new MainWindow(vm, false); window.Show();
+        var reply = await vm.ReceiveBrowserDownloadAsync(MixedUrl); Render();
+        Assert.True(reply.Ok); Assert.True(reply.RequiresChoice); Assert.True(vm.HasPlaylist); Assert.Empty(vm.Jobs); Assert.Empty(runner.Analyses);
+        Assert.True((await vm.ReceiveBrowserDownloadAsync(MixedUrl)).RequiresChoice);
+        var different = await vm.ReceiveBrowserDownloadAsync(Url(7) + "&list=PL111111111111"); Assert.False(different.Ok); Assert.Equal(YouTubeLink.Parse(MixedUrl)!.Url, vm.Url);
+        vm.CancelPlaylistCommand.Execute(null); vm.Url = Url(6); Assert.False((await vm.ReceiveBrowserDownloadAsync(MixedUrl)).Ok); Assert.Equal(Url(6), vm.Url);
+        vm.Url = ""; var single = await vm.ReceiveBrowserDownloadAsync(Url(5)); Assert.True(single.Ok); Assert.False(single.RequiresChoice); Assert.Equal(Url(5), Assert.Single(vm.Jobs).Url); window.Close();
     }
     [AvaloniaFact]
     public async Task PastedBatchRetainsExactCountsAndDefaultsRemainFast()

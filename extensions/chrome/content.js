@@ -4,7 +4,10 @@
   const currentUrl = () => {
     const url = new URL(location.href);
     const id = url.pathname === "/watch" ? url.searchParams.get("v") : /^\/shorts\/[\w-]{11}\/?$/.test(url.pathname) ? url.pathname.split("/")[2] : null;
-    return /^[\w-]{11}$/.test(id ?? "") ? `https://www.youtube.com/watch?v=${id}` : null;
+    if (!/^[\w-]{11}$/.test(id ?? "")) return null;
+    const video = `https://www.youtube.com/watch?v=${id}`;
+    const list = url.searchParams.get("list");
+    return /^[\w-]{10,160}$/.test(list ?? "") ? `${video}&list=${list}` : video;
   };
   function create() {
     host = document.createElement("div"); host.id = "ytmusicrush-controls";
@@ -30,7 +33,7 @@
       pendingVideo = url; button.disabled = true; label.textContent = "Enviando…"; status.textContent = "Conectando ao aplicativo…"; help.hidden = true;
       try {
         const reply = await chrome.runtime.sendMessage({ type: "DOWNLOAD", url, requestId: crypto.randomUUID() });
-        if (currentUrl() === url) { status.textContent = reply?.message ?? "Confira a fila do aplicativo."; help.hidden = !!reply?.ok || reply?.code === "APP_REQUEST_REJECTED"; viewQueue.hidden = !reply?.ok; }
+        if (currentUrl() === url) { status.textContent = reply?.message ?? "Confira a fila do aplicativo."; help.hidden = !!reply?.ok || reply?.code === "APP_REQUEST_REJECTED"; viewQueue.textContent = reply?.requiresChoice ? "Escolher no aplicativo" : "Ver na fila"; viewQueue.hidden = !reply?.ok; }
       } catch {
         if (currentUrl() === url) { status.textContent = "Recarregue esta página após ativar ou atualizar a extensão."; help.hidden = false; }
       } finally {

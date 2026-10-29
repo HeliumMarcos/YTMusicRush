@@ -41,6 +41,8 @@ public partial class MainWindow : Window
         {
             if (args.PropertyName == nameof(MainViewModel.InputError) && _vm.HasInputError)
                 Dispatcher.UIThread.Post(() => { if (!_vm.IsSettingsOpen && _vm.HasInputError) { var error = this.FindControl<TextBlock>("InputErrorText")!; error.BringIntoView(); error.Focus(); } }, DispatcherPriority.Loaded);
+            if (args.PropertyName == nameof(MainViewModel.HasPlaylist) && _vm.HasPlaylist)
+                FocusPlaylistChoice();
             if (args.PropertyName is nameof(MainViewModel.HasRecovered) or nameof(MainViewModel.IsSelecting)) ApplyAdaptiveLayout();
             if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen))
             {
@@ -124,7 +126,8 @@ public partial class MainWindow : Window
     {
         // Let the selector dismiss its popup before handling Escape for the surrounding panel.
         if (args.Key == Key.Escape && this.GetVisualDescendants().OfType<ComboBox>().Any(c => c.IsDropDownOpen)) return;
-        if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; }
+        if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; return; }
+        if (args.Key == Key.Escape && _vm.HasPlaylist) { _vm.CancelPlaylistCommand.Execute(null); UrlInput.Focus(); args.Handled = true; return; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.OemComma) { if (!_vm.IsSettingsOpen) _vm.OpenSettings(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.L) { UrlInput.Focus(); UrlInput.SelectAll(); UrlInput.BringIntoView(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.F) { var search = this.FindControl<TextBox>("QueueSearch")!; search.Focus(); search.SelectAll(); search.BringIntoView(); args.Handled = true; }
@@ -165,9 +168,12 @@ public partial class MainWindow : Window
         if (_closing) return new(false, "O aplicativo está fechando. Abra-o novamente.");
         if (request.Action == "ping") return new(true, "YTMusicRush conectado.");
         if (request.Action == "show") { ShowQueue(); return new(true, "Fila aberta no YTMusicRush."); }
-        return await _vm.ReceiveBrowserDownloadAsync(request.Url!, token);
+        var reply = await _vm.ReceiveBrowserDownloadAsync(request.Url!, token);
+        if (reply.Ok && reply.RequiresChoice) { _vm.IsSettingsOpen = false; ShowQueue(); FocusPlaylistChoice(); }
+        return reply;
     }
     private void ShowQueue() { Show(); ShowInTaskbar = true; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }
+    private void FocusPlaylistChoice() => Dispatcher.UIThread.Post(() => { if (!_vm.IsSettingsOpen && _vm.HasPlaylist && !_vm.HasInputError) { var choice = this.FindControl<TextBlock>("PlaylistChoiceTitle")!; choice.BringIntoView(); choice.Focus(); } }, DispatcherPriority.Loaded);
     private void OnOpenChromeExtension(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "ChromeExtension");

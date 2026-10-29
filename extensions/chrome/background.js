@@ -1,4 +1,4 @@
-import { authorizedMessage, isYouTubePage, videoUrl } from "./youtube.js";
+import { authorizedMessage, isYouTubePage, downloadUrl } from "./youtube.js";
 import { nativeFailure } from "./diagnostics.js";
 
 const host = "com.ytmusicrush.bridge";
@@ -21,7 +21,7 @@ async function handleMessage(message, sender, respond) {
   if (message.type === "OPEN_HELP") {
     await chrome.runtime.openOptionsPage(); respond({ ok: true }); return;
   }
-  const request = message.type === "PING" ? { action: "ping" } : message.type === "SHOW_QUEUE" ? { action: "show", requestId: message.requestId } : { action: "download", url: videoUrl(message.url), requestId: message.requestId };
+  const request = message.type === "PING" ? { action: "ping" } : message.type === "SHOW_QUEUE" ? { action: "show", requestId: message.requestId } : { action: "download", url: downloadUrl(message.url), requestId: message.requestId };
   let answered = false;
   const answer = reply => { if (!answered) { answered = true; clearTimeout(timeout); respond(reply); } };
   const timeout = setTimeout(() => answer({ ok: false, message: "A confirmação demorou. Confira a fila do app antes de tentar novamente." }), 35000);
@@ -29,7 +29,7 @@ async function handleMessage(message, sender, respond) {
     if (chrome.runtime.lastError) {
       answer({ ok: false, ...nativeFailure(chrome.runtime.lastError.message) });
     } else if (typeof reply?.ok === "boolean" && typeof reply.message === "string") {
-      answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory, code: reply.ok ? "CONNECTED" : "APP_REQUEST_REJECTED" });
+      answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory, requiresChoice: reply.requiresChoice === true, code: reply.ok ? "CONNECTED" : "APP_REQUEST_REJECTED" });
     } else answer({ ok: false, message: "O aplicativo não confirmou o pedido. Confira a fila do YTMusicRush." });
   });
 }

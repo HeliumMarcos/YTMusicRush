@@ -24,6 +24,7 @@ public sealed partial record YouTubeLink(string Url, string? VideoUrl, string? P
         if (list is null || !PlaylistPattern().IsMatch(list)) list = null;
         if (id is null && list is null) return null;
         var video = id is not null ? $"https://www.youtube.com/watch?v={id}" : null;
-        return new(list is not null ? $"https://www.youtube.com/playlist?list={list}" : video!, video, list);
+        // YouTube Mixes need the current video as the seed; a playlist-only URL may be unviewable.
+        return new(list is not null ? video is not null ? $"{video}&list={list}" : $"https://www.youtube.com/playlist?list={list}" : video!, video, list);
     }
 }

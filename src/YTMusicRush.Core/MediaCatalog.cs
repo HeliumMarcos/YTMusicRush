@@ -34,7 +34,7 @@ public sealed class MediaCatalog(ToolPaths tools, IProcessRunner? processRunner 
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(TimeSpan.FromSeconds(60));
         List<string> args = ["--ignore-config", "--no-plugin-dirs", "--dump-single-json", "--skip-download", "--socket-timeout", "15", "--no-warnings", "--js-runtimes", $"node:{tools.Runtime}"];
-        if (playlist) args.AddRange(["--flat-playlist", "--ignore-errors", "--playlist-items", "1:101"]);
+        if (playlist) args.AddRange(["--yes-playlist", "--flat-playlist", "--ignore-errors", "--playlist-items", "1:101"]);
         else args.AddRange(["--no-playlist", "--format", "bestaudio/best"]);
         args.Add("--"); args.Add(playlist ? link.Url : link.VideoUrl ?? throw new ArgumentException("Este link é uma playlist. Escolha as faixas para continuar."));
         ProcessResult result;

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { downloadUrl } from "../chrome/youtube.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const extension = process.env.YTMUSICRUSH_EXTENSION_DIR ?? path.join(root, "extensions/chrome");
@@ -19,7 +20,8 @@ try {
     globalThis.nativeRequests = [];
     chrome.runtime.sendNativeMessage = (_host, request, callback) => {
       globalThis.nativeRequests.push(request);
-      callback({ ok: true, message: request.action === "ping" ? "YTMusicRush conectado." : request.action === "show" ? "Fila aberta no YTMusicRush." : "Música adicionada à fila do YTMusicRush.", version: "test" });
+      const requiresChoice = request.action === "download" && request.url.includes("&list=");
+      callback({ ok: true, message: request.action === "ping" ? "YTMusicRush conectado." : request.action === "show" ? "Fila aberta no YTMusicRush." : requiresChoice ? "Escolha no aplicativo: só este vídeo ou playlist." : "Música adicionada à fila do YTMusicRush.", version: "test", requiresChoice });
     };
   });
   const page = await context.newPage();
@@ -63,6 +65,15 @@ try {
     await page.getByRole("button", { name: "Ver na fila", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent === "Fila aberta no YTMusicRush.");
     assert.equal(await worker.evaluate(() => globalThis.nativeRequests.some(request => request.action === "show")), true);
+    for (const list of ["RDGMEMFDHdtbQF5jLxlUZMleBN_w", "PL1234567890abc"]) {
+      await page.evaluate(list => { history.pushState(null, "", `/watch?v=pFspg6nkuRk&list=${list}&index=2`); document.dispatchEvent(new Event("yt-navigate-finish")); }, list);
+      await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent === "");
+      await button.click();
+      await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent.includes("Escolha no aplicativo"));
+      assert.equal((await worker.evaluate(() => globalThis.nativeRequests.filter(request => request.action === "download").at(-1))).url, `https://www.youtube.com/watch?v=pFspg6nkuRk&list=${list}`);
+      await page.getByRole("button", { name: "Escolher no aplicativo", exact: true }).waitFor();
+    }
+    await page.screenshot({ path: path.join(output, "video-ou-playlist.png") });
   }
   await page.evaluate(() => { history.pushState(null, "", "/watch?v=jNQXAC9IVRw"); document.dispatchEvent(new Event("yt-navigate-finish")); });
   await page.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent === "");
@@ -118,11 +129,11 @@ try {
       await live.waitForURL(url => url.searchParams.get("v") === nextId);
       assert.equal(await live.evaluate(() => window.ytmusicrushDocumentMarker), "same-document", "Navegação lateral sem recarregar o documento.");
       await live.getByRole("button", { name: "Baixar MP3 com YTMusicRush" }).click();
-      await live.waitForFunction(() => document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent.includes("adicionada à fila"));
+      await live.waitForFunction(() => /adicionada à fila|Escolha no aplicativo/.test(document.querySelector("#ytmusicrush-controls")?.shadowRoot.querySelector("#status").textContent));
       const sent = await worker.evaluate(() => globalThis.nativeRequests.filter(request => request.action === "download").at(-1));
-      assert.equal(sent.url, `https://www.youtube.com/watch?v=${nextId}`);
+      assert.equal(sent.url, downloadUrl(new URL(nextHref, live.url()).href));
     }
   }
-  await writeFile(path.join(output, "result.json"), JSON.stringify({ extensionId: id, button: true, compactRightAlignedAboveVideo: true, gapPixels: 8, theaterMode: true, fullscreenHidden: true, untrustedClickIgnored: true, spaNavigation: true, spaDownloadForwarded: process.env.YTMUSICRUSH_CHECK_DOWNLOAD !== "1", reinsertion: true, nonVideoRemoved: true, nativeDownloadRequested: process.env.YTMUSICRUSH_CHECK_DOWNLOAD === "1", liveYouTube: process.env.YTMUSICRUSH_CHECK_LIVE === "1" }, null, 2));
+  await writeFile(path.join(output, "result.json"), JSON.stringify({ extensionId: id, button: true, compactRightAlignedAboveVideo: true, gapPixels: 8, theaterMode: true, fullscreenHidden: true, untrustedClickIgnored: true, spaNavigation: true, spaDownloadForwarded: process.env.YTMUSICRUSH_CHECK_DOWNLOAD !== "1", mixedLinksForwarded: process.env.YTMUSICRUSH_CHECK_DOWNLOAD !== "1", sameVideoPlaylistChange: process.env.YTMUSICRUSH_CHECK_DOWNLOAD !== "1", reinsertion: true, nonVideoRemoved: true, nativeDownloadRequested: process.env.YTMUSICRUSH_CHECK_DOWNLOAD === "1", liveYouTube: process.env.YTMUSICRUSH_CHECK_LIVE === "1" }, null, 2));
   console.log(await readFile(path.join(output, "result.json"), "utf8"));
 } finally { await context.close(); }

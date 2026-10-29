@@ -2,6 +2,10 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.9 — escolha de vídeo ou playlist
+
+Em 29/10/2026, endereços mistos passaram a exigir escolha antes da análise/download, incluindo início automático e extensão. Regressões cobrem seleção explícita, vídeo avulso sem lista, cancelamento/Esc, troca de link, falha da lista com recuperação pelo vídeo, contexto da playlist no host nativo e proteção da entrada em edição. 191 testes .NET locais e oito Node aprovados; Chromium confirma encaminhamento de Mix/lista e mudança de playlist no mesmo vídeo. Layout do cartão conferido em 640/1220 DIPs e nos dois temas, mantendo a densidade dos componentes. Consulta pública de três metadados reconheceu o Mix informado pelo proprietário, sem baixar mídia. [Registro](validation/entry-1.3.9.json). Instalador/release em preparação; nenhuma instalação será executada no computador.
+
 ## Atualização 1.3.8 — FFmpeg e ffprobe 9.0.2
 
 Em 29/10/2026, as duas ferramentas incluídas passaram de 8.1 para 9.0.2, a partir do mesmo ZIP estável Gyan, com SHA-256 do arquivo e de cada executável conferidos. Cache do script de preparação versionado pelo manifesto; nova execução preservou hashes e datas das ferramentas já validadas. Fonte, licença e README da distribuição incluídos nos avisos de terceiros.

@@ -19,7 +19,7 @@ public sealed class BrowserBridgeTests
     public void CanonicalizesVideoAndRequiresValidRequestId()
     {
         var request = new BrowserRequest("download", "https://youtube.com/watch?v=jNQXAC9IVRw&list=PL1234567890abc&t=10", Guid.NewGuid().ToString());
-        Assert.Equal("https://www.youtube.com/watch?v=jNQXAC9IVRw", BrowserIntegration.Normalize(request)?.Url);
+        Assert.Equal("https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1234567890abc", BrowserIntegration.Normalize(request)?.Url);
         Assert.Null(BrowserIntegration.Normalize(request with { RequestId = "arbitrary" }));
         Assert.Null(BrowserIntegration.Normalize(request with { Action = "execute" }));
     }
@@ -58,14 +58,16 @@ public sealed class BrowserBridgeTests
         Assert.False((await BrowserFrames.ReadAsync<BrowserReply>(output, Token))!.Ok);
     }
 
-    [Fact]
-    public async Task NativeHostDispatchesCanonicalRequestAndFramesItsReply()
+    [Theory]
+    [InlineData("https://youtu.be/jNQXAC9IVRw", "https://www.youtube.com/watch?v=jNQXAC9IVRw")]
+    [InlineData("https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2", "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w")]
+    public async Task NativeHostDispatchesCanonicalRequestAndFramesItsReply(string url, string canonical)
     {
         using var input = new MemoryStream(); using var output = new MemoryStream();
-        await BrowserFrames.WriteAsync(input, new BrowserRequest("download", "https://youtu.be/jNQXAC9IVRw", Guid.NewGuid().ToString()), Token); input.Position = 0;
+        await BrowserFrames.WriteAsync(input, new BrowserRequest("download", url, Guid.NewGuid().ToString()), Token); input.Position = 0;
         var result = await BrowserNativeHost.RunAsync(BrowserIntegration.ExtensionOrigin, input, output, (request, _) =>
-        { Assert.Equal("https://www.youtube.com/watch?v=jNQXAC9IVRw", request.Url); return Task.FromResult(new BrowserReply(true, "Adicionada.")); }, Token);
-        Assert.Equal(0, result); output.Position = 0; Assert.True((await BrowserFrames.ReadAsync<BrowserReply>(output, Token))!.Ok);
+        { Assert.Equal(canonical, request.Url); return Task.FromResult(new BrowserReply(true, "Confirmado.", RequiresChoice: YouTubeLink.Parse(request.Url)!.IsPlaylist)); }, Token);
+        Assert.Equal(0, result); output.Position = 0; var reply = await BrowserFrames.ReadAsync<BrowserReply>(output, Token); Assert.True(reply!.Ok); Assert.Equal(YouTubeLink.Parse(url)!.IsPlaylist, reply.RequiresChoice);
     }
 
     [Fact]
