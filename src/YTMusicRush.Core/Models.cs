@@ -41,17 +41,21 @@ public sealed class AppSettings
 
 public sealed class DownloadJob : ObservableObject
 {
+    private bool _isSelected, _showSelection;
+    [JsonIgnore] public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+    [JsonIgnore] public bool ShowSelection { get => _showSelection; set => Set(ref _showSelection, value); }
+    [JsonIgnore] public string SelectionAccessibleName => $"Selecionar: {Title}";
     public string Id { get; set; } = Guid.NewGuid().ToString("D");
     public string Url { get; set; } = "";
     private string _title = "Encontrando sua música…";
-    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
+    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(SelectionAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private string _channel = "YouTube";
     public string Channel { get => _channel; set => Set(ref _channel, value); }
     private string? _thumbnail;
     public string? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
     public double Duration { get; set; }
     private JobStatus _status;
-    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(IsProgressIndeterminate)); Raise(nameof(ProgressText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
+    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(TransferText)); Raise(nameof(IsProgressIndeterminate)); Raise(nameof(ProgressText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private double _progress;
     public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(ProgressText)); } }
     private double _speed;
@@ -102,12 +106,13 @@ public sealed class DownloadJob : ObservableObject
     public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {
+        var metadataChanged = Title != source.Title || Channel != source.Channel || Duration != source.Duration || Quality != source.Quality || BestQuality != source.BestQuality || SourceCodec != source.SourceCodec || SourceBitrate != source.SourceBitrate || SourceSampleRate != source.SourceSampleRate || FailureKind != source.FailureKind;
         Title = source.Title; Channel = source.Channel; Thumbnail = source.Thumbnail; Duration = source.Duration;
         Status = source.Status; Progress = source.Progress; Speed = source.Speed; Eta = source.Eta;
         Quality = source.Quality; Destination = source.Destination; FilePath = source.FilePath; Error = source.Error;
         FailureKind = source.FailureKind; Diagnostic = source.Diagnostic;
         BestQuality = source.BestQuality; SourceCodec = source.SourceCodec; SourceBitrate = source.SourceBitrate; SourceSampleRate = source.SourceSampleRate;
-        RefreshMetadata();
+        if (metadataChanged) RefreshMetadata();
     }
 }
 

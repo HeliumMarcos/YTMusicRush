@@ -25,6 +25,7 @@ public sealed class DownloadQueue : IAsyncDisposable
     }
     public event Action? Changed;
     public event Action<DownloadJob>? Completed;
+    public event Action<DownloadJob>? Failed;
     public event Action<string, string>? Diagnostic;
     private sealed class RunSlot { public CancellationTokenSource Cancellation { get; } = new(); public Task Task { get; set; } = Task.CompletedTask; }
     public DownloadQueue(ToolPaths tools, AppSettings settings, IEnumerable<DownloadJob>? jobs = null, IProcessRunner? runner = null)
@@ -35,7 +36,11 @@ public sealed class DownloadQueue : IAsyncDisposable
     public IReadOnlyList<DownloadJob> Snapshot { get { lock (_gate) return _jobs.Select(j => j.Copy()).ToList(); } }
     public int RunningCount { get { lock (_gate) return _running.Count; } }
     private void Notify() => Changed?.Invoke();
-    private void Update(DownloadJob job, Action update) { lock (_gate) update(); Notify(); }
+    private bool Update(DownloadJob job, Action update, CancellationToken token)
+    {
+        lock (_gate) { if (token.IsCancellationRequested || !_jobs.Contains(job)) return false; update(); }
+        Notify(); return true;
+    }
 
     public bool CanMaintain { get { lock (_gate) return !_closed && !_maintenance && !_readingPlaylist && _running.Count == 0 && !_jobs.Any(j => j.Status == JobStatus.Queued); } }
     public IDisposable BeginMaintenance()
@@ -122,7 +127,7 @@ public sealed class DownloadQueue : IAsyncDisposable
                 if (result.ExitCode == 0) break;
                 if (attempt == 0 && DownloadErrors.CanRefresh(result.Error))
                 {
-                    Update(job, () => { job.Status = JobStatus.Preparing; job.Progress = 0; job.Speed = 0; });
+                    Update(job, () => { job.Status = JobStatus.Preparing; job.Progress = 0; job.Speed = 0; }, token);
                     await Task.Delay(1500, token).ConfigureAwait(false); continue;
                 }
                 throw new IOException(result.Error);
@@ -134,8 +139,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             using var media = JsonDocument.Parse(probe.Output);
             if (probe.ExitCode != 0 || !media.RootElement.TryGetProperty("streams", out var streams) || !streams.EnumerateArray().Any(stream => Text(stream, "codec_name") == "mp3")) throw new IOException("O arquivo gerado não é um MP3 válido.");
             token.ThrowIfCancellationRequested();
-            Update(job, () => { job.Status = JobStatus.Completed; job.Progress = 100; job.Speed = 0; job.Eta = 0; job.Error = null; });
-            Completed?.Invoke(job.Copy());
+            if (Update(job, () => { job.Status = JobStatus.Completed; job.Progress = 100; job.Speed = 0; job.Eta = 0; job.Error = null; }, token)) Completed?.Invoke(job.Copy());
         }
         catch (OperationCanceledException) { /* Explicit pause/cancel/close already set the state. */ }
         catch (Exception ex)
@@ -144,7 +148,7 @@ public sealed class DownloadQueue : IAsyncDisposable
             {
                 var failure = DownloadErrors.FromException(ex);
                 var detail = DownloadErrors.Sanitize(ex.Message); Diagnostic?.Invoke(job.Id, detail);
-                Update(job, () => { job.FailureKind = failure.Kind; job.Diagnostic = detail; job.Status = JobStatus.Error; job.Error = failure.Message; job.Speed = 0; job.RefreshMetadata(); });
+                if (Update(job, () => { job.FailureKind = failure.Kind; job.Diagnostic = detail; job.Status = JobStatus.Error; job.Error = failure.Message; job.Speed = 0; job.RefreshMetadata(); }, token)) Failed?.Invoke(job.Copy());
             }
         }
         finally
@@ -169,18 +173,18 @@ public sealed class DownloadQueue : IAsyncDisposable
             if (line.StartsWith("__META__", StringComparison.Ordinal))
             {
                 using var doc = JsonDocument.Parse(line[8..]); var info = doc.RootElement;
-                Update(job, () => { job.SourceCodec = Text(info, "sourceCodec"); job.SourceBitrate = Number(info, "sourceBitrate"); job.SourceSampleRate = Number(info, "sourceSampleRate"); job.Title = Text(info, "title") ?? "Música do YouTube"; job.Channel = Text(info, "channel") ?? "YouTube"; job.Duration = Number(info, "duration"); var thumbnail = Text(info, "thumbnail"); if (Uri.TryCreate(thumbnail, UriKind.Absolute, out var image) && image.Scheme == "https" && image.Host is "i.ytimg.com" or "img.youtube.com") job.Thumbnail = thumbnail; job.RefreshMetadata(); });
+                Update(job, () => { job.SourceCodec = Text(info, "sourceCodec"); job.SourceBitrate = Number(info, "sourceBitrate"); job.SourceSampleRate = Number(info, "sourceSampleRate"); job.Title = Text(info, "title") ?? "Música do YouTube"; job.Channel = Text(info, "channel") ?? "YouTube"; job.Duration = Number(info, "duration"); var thumbnail = Text(info, "thumbnail"); if (Uri.TryCreate(thumbnail, UriKind.Absolute, out var image) && image.Scheme == "https" && image.Host is "i.ytimg.com" or "img.youtube.com") job.Thumbnail = thumbnail; job.RefreshMetadata(); }, token);
             }
             else if (line.StartsWith("__PROGRESS__", StringComparison.Ordinal))
             {
                 using var doc = JsonDocument.Parse(line[12..]); var p = doc.RootElement;
-                Update(job, () => { job.Status = Text(p, "status") == "finished" ? JobStatus.Converting : JobStatus.Downloading; var total = Number(p, "total"); job.Progress = total > 0 ? Math.Clamp(Number(p, "downloaded") / total * 100, 0, 99) : 0; job.Speed = Number(p, "speed"); job.Eta = Number(p, "eta"); });
+                Update(job, () => { job.Status = Text(p, "status") == "finished" ? JobStatus.Converting : JobStatus.Downloading; var total = Number(p, "total"); job.Progress = total > 0 ? Math.Clamp(Number(p, "downloaded") / total * 100, 0, 99) : 0; job.Speed = Number(p, "speed"); job.Eta = Number(p, "eta"); }, token);
             }
-            else if (line.StartsWith("__CONVERT__", StringComparison.Ordinal)) Update(job, () => { job.Status = JobStatus.Converting; job.Progress = 99; });
+            else if (line.StartsWith("__CONVERT__", StringComparison.Ordinal)) Update(job, () => { job.Status = JobStatus.Converting; job.Progress = 99; }, token);
             else if (line.StartsWith("__FILE__", StringComparison.Ordinal))
             {
                 var path = JsonSerializer.Deserialize<string>(line[8..]);
-                if (path is not null && IsSafeOutput(job.Destination, path)) Update(job, () => job.FilePath = Path.GetFullPath(path));
+                if (path is not null && IsSafeOutput(job.Destination, path)) Update(job, () => job.FilePath = Path.GetFullPath(path), token);
             }
         }
         catch (JsonException) { /* Ignore partial or non-protocol output. */ }
@@ -195,14 +199,30 @@ public sealed class DownloadQueue : IAsyncDisposable
     }
     public void Control(string id, string action)
     {
+        ControlMany([id], action);
+    }
+    public QueueActionResult ControlMany(IEnumerable<string> ids, string action)
+    {
+        if (action is not ("pause" or "resume" or "retry" or "cancel")) throw new ArgumentException("Ação de fila inválida.");
+        var requested = ids.ToHashSet(); var applied = 0;
         lock (_gate)
         {
-            var job = _jobs.FirstOrDefault(j => j.Id == id) ?? throw new ArgumentException("Esta música não está mais na fila.");
-            if (action == "pause" && job.CanPause) { job.Status = JobStatus.Paused; job.Speed = 0; if (_running.TryGetValue(id, out var slot)) slot.Cancellation.Cancel(); }
-            else if (action == "cancel" && job.Status is not (JobStatus.Completed or JobStatus.Cancelled)) { job.Status = JobStatus.Cancelled; job.Speed = 0; if (_running.TryGetValue(id, out var slot)) slot.Cancellation.Cancel(); }
-            else if (action == "resume" && job.CanResume || action == "retry" && job.CanRetry) { if (_maintenance) throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar."); job.Status = JobStatus.Queued; job.Error = null; job.Diagnostic = null; job.FailureKind = DownloadFailureKind.Unknown; job.FilePath = null; }
+            if (_closed) throw new InvalidOperationException("O aplicativo está sendo fechado.");
+            if (_maintenance && action is "resume" or "retry") throw new InvalidOperationException("Aguarde a atualização das ferramentas terminar.");
+            foreach (var job in _jobs.Where(j => requested.Contains(j.Id)))
+            {
+                if (action == "pause" && job.CanPause) { job.Status = JobStatus.Paused; job.Speed = 0; if (_running.TryGetValue(job.Id, out var slot)) slot.Cancellation.Cancel(); }
+                else if (action == "cancel" && job.Status is not (JobStatus.Completed or JobStatus.Cancelled)) { job.Status = JobStatus.Cancelled; job.Speed = 0; if (_running.TryGetValue(job.Id, out var slot)) slot.Cancellation.Cancel(); }
+                else if (action == "resume" && job.CanResume || action == "retry" && job.CanRetry)
+                {
+                    if (_jobs.Any(j => j.Id != job.Id && j.IsActive && j.Url == job.Url) || (!job.IsActive && _jobs.Count(j => j.IsActive) >= 100)) continue;
+                    job.Status = JobStatus.Queued; job.Error = null; job.Diagnostic = null; job.FailureKind = DownloadFailureKind.Unknown; job.FilePath = null;
+                }
+                else continue;
+                applied++;
+            }
         }
-        Notify(); Pump();
+        Notify(); Pump(); return new(applied, requested.Count - applied);
     }
     public void Reorder(IReadOnlyList<string> ids)
     {
@@ -213,7 +233,35 @@ public sealed class DownloadQueue : IAsyncDisposable
         }
         Notify();
     }
-    public void ClearFinished() { lock (_gate) _jobs.RemoveAll(job => job.IsCompleted); Notify(); }
+    public IReadOnlyList<RemovedQueueItem> ClearFinished()
+    {
+        List<RemovedQueueItem> removed;
+        lock (_gate) { removed = _jobs.Select((j, i) => new RemovedQueueItem(j.Copy(), i)).Where(item => item.Job.IsCompleted).ToList(); _jobs.RemoveAll(job => job.IsCompleted); }
+        Notify(); return removed;
+    }
+    public int RestoreFinished(IReadOnlyList<RemovedQueueItem> removed)
+    {
+        var restored = 0;
+        lock (_gate)
+        {
+            if (_closed) return 0;
+            var existing = _jobs.Select(j => j.Id).ToHashSet();
+            foreach (var item in removed.OrderBy(i => i.Index)) if (item.Job.IsCompleted && existing.Add(item.Job.Id)) { _jobs.Insert(Math.Clamp(item.Index, 0, _jobs.Count), item.Job.Copy()); restored++; }
+        }
+        Notify(); return restored;
+    }
+    // Removing a record never deletes a user's MP3 or resumable partial files.
+    public int Remove(IEnumerable<string> ids)
+    {
+        var requested = ids.ToHashSet(); int removed;
+        lock (_gate)
+        {
+            if (_closed) return 0;
+            foreach (var job in _jobs.Where(j => requested.Contains(j.Id))) if (_running.TryGetValue(job.Id, out var slot)) { job.Status = JobStatus.Paused; slot.Cancellation.Cancel(); }
+            removed = _jobs.RemoveAll(j => requested.Contains(j.Id));
+        }
+        Notify(); Pump(); return removed;
+    }
     public async ValueTask DisposeAsync()
     {
         List<Task> tasks;

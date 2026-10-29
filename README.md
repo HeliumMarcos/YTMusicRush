@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.2-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.3-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -19,8 +19,11 @@ Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por 
 - **Melhor disponível → MP3** pré-selecionado: seleciona a melhor fonte de áudio oferecida pelo YouTube e converte para MP3 VBR de alta qualidade (`--audio-quality 0`). Os bitrates fixos de 128, 192, 256 e 320 kbps continuam disponíveis. A conversão não aumenta a qualidade da fonte nem estabelece equivalência exata entre codecs.
 - Codec, bitrate aproximado e frequência da fonte aparecem no item após a identificação. Arquivos do modo VBR têm `[VBR]` no nome para não reutilizar um MP3 antigo de bitrate fixo.
 - Fila reordenável por arraste ou Alt+↑/↓ na alça do item.
+- Filtros de aguardando, em execução, pausados, falhas, concluídos e cancelados; pesquisa por título/artista (Ctrl+F), inclusive sem acentos, e ordenação por fila, data ou título. A ordenação da lista não altera a prioridade de execução; para reorganizar, escolha **Ordem da fila**.
+- **Selecionar → Marcar visíveis** permite pausar, retomar, repetir ou remover registros em lote. A seleção acompanha o ID mesmo com progresso, rolagem e filtros; o contador informa os selecionados fora do filtro. Remover interrompe as tarefas escolhidas e preserva seus arquivos. **Concluir seleção** ou Esc desmarca os itens.
+- **Desfazer limpeza** restaura a última limpeza de concluídos na sessão atual. A lista virtualizada mantém somente os cartões próximos à área visível; o resumo mostra tarefas por estado e o progresso médio dos pendentes (sem estimar tamanho de arquivos desconhecidos).
 - Pasta escolhida pelo seletor do sistema, filtros e histórico persistente.
-- Temas Escuro, Claro e Seguir sistema, prévia imediata nas configurações, feedback visual e notificações de conclusão.
+- Temas Escuro, Claro e Seguir sistema, prévia imediata nas configurações, feedback visual e notificações de conclusão/falha agrupadas em janelas de 2,5 segundos. A preferência de notificações controla os avisos nativos; o feedback no app permanece visível.
 - Janela a partir de 640 px, mantendo a densidade compacta, com ícones vetoriais e barra de título alinhada. Ctrl+L foca o link; Ctrl+, abre configurações; Esc fecha o painel sem salvar; Tab/Shift+Tab percorrem os controles com foco visível.
 - **Configurações → Ferramentas e diagnóstico** mostra versões e falhas individuais de yt-dlp, FFmpeg, ffprobe e Node. Consulte a versão estável do yt-dlp e instale quando for mais nova; a troca exige fila em repouso e verifica origem, SHA-256 e execução. **Restaurar motor anterior** desfaz a última atualização verificada.
 - Menu **⋯** em cada música: abrir no YouTube, copiar link e copiar diagnóstico com dados de acesso omitidos. Falhas oferecem ações de recuperação; fila cheia é diferenciada de link duplicado.
@@ -69,6 +72,8 @@ O [plano de melhorias por etapas](docs/ROADMAP.md) acompanha a evolução do app
 A versão 1.3.1 entrega a etapa 2, com manutenção do motor e simultaneidade configurável. A atualização do aplicativo por novas releases privadas, com download interno e fechamento pelo instalador, permanece planejada para a etapa 7. A consulta e atualização assistida de FFmpeg e ffprobe também foi reservada à etapa 7; nesta versão, são exibidas suas versões instaladas e seu estado.
 
 A versão 1.3.2 implementa os ajustes visuais, responsivos e de teclado da etapa 3. A revisão manual com NVDA continua pendente; a árvore nativa de UI Automation e os automation peers foram verificados.
+
+A versão 1.3.3 entrega a etapa 4: gestão da fila, ações em lote, pesquisa, ordenação, limpeza com desfazer e avisos agrupados, preservando as dimensões compactas. O ensaio automatizado com 1.000 registros verifica virtualização e seleção. Organização em subpastas por dia e por playlist continua planejada para a etapa 5.
 
 Ao atualizar, o instalador preserva atalhos existentes do menu Iniciar e da área de trabalho, mantendo caminho e metadados usados pelas fixações do Windows. Atalhos que já foram desafixados em versões anteriores precisam ser fixados novamente pelo usuário.
 

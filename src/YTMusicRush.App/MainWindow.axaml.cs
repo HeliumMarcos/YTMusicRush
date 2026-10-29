@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
@@ -19,7 +18,6 @@ public partial class MainWindow : Window
     private PointerPressedEventArgs? _gripPress;
     private Point _gripPoint;
     private string? _gripId;
-    private WindowNotificationManager? _notifications;
     private BrowserBridgeServer? _browserBridge;
     private Control? _settingsReturnFocus;
     private Control? _lastMainFocus;
@@ -37,20 +35,19 @@ public partial class MainWindow : Window
         _vm.ToolsRequested += () => Dispatcher.UIThread.Post(() => this.FindControl<StackPanel>("ToolsSection")?.BringIntoView());
         _vm.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName is nameof(MainViewModel.HasRecovered) or nameof(MainViewModel.IsSelecting)) ApplyAdaptiveLayout();
             if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen))
             {
                 if (_vm.IsSettingsOpen) _settingsReturnFocus = _lastMainFocus ?? FocusManager?.GetFocusedElement() as Control;
                 Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else if (_settingsReturnFocus?.IsEffectivelyVisible == true && _settingsReturnFocus.IsEffectivelyEnabled) _settingsReturnFocus.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); }, DispatcherPriority.Loaded);
             }
         };
-        _vm.DownloadCompleted += job =>
+        _vm.DownloadsNotified += notice =>
         {
-            _notifications?.Show(new Notification("Seu MP3 está pronto ♫", job.Title, NotificationType.Success, TimeSpan.FromSeconds(5)));
-            WindowsNotifications.Show(this, "Seu MP3 está pronto", job.Title);
+            WindowsNotifications.Show(this, notice.Title, notice.Message, notice.HasFailures);
         };
         if (initialize) Opened += async (_, _) =>
         {
-            _notifications = new(this) { Position = NotificationPosition.BottomRight, MaxItems = 2 };
             var args = Program.Arguments;
             string? Argument(string name) { var at = Array.IndexOf(args, name); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; }
             var customData = Argument("--data-dir");
@@ -88,8 +85,12 @@ public partial class MainWindow : Window
         var entry = this.FindControl<Grid>("EntryGrid")!; entry.ColumnDefinitions = new(compact ? "*" : "*,180");
         var download = this.FindControl<Button>("DownloadButton")!; Grid.SetColumn(download, compact ? 0 : 1); Grid.SetRow(download, compact ? 1 : 0);
         download.Margin = compact ? new(0, 8, 0, 0) : new(0);
-        var filters = this.FindControl<Grid>("FiltersGrid")!; filters.ColumnDefinitions = new(compact ? "*" : "*,Auto");
-        var clear = this.FindControl<Button>("ClearCompletedButton")!; Grid.SetColumn(clear, compact ? 0 : 1); Grid.SetRow(clear, compact ? 1 : 0);
+        var filters = this.FindControl<Grid>("FiltersGrid")!; filters.ColumnDefinitions = new(compact ? "200,*" : "200,*,150,Auto");
+        var sort = this.FindControl<ComboBox>("QueueSort")!; Grid.SetColumn(sort, compact ? 0 : 2); Grid.SetRow(sort, compact ? 1 : 0);
+        var select = this.FindControl<Button>("SelectModeButton")!; Grid.SetColumn(select, compact ? 1 : 3); Grid.SetRow(select, compact ? 1 : 0);
+        var heading = this.FindControl<Grid>("CollectionHeading")!; heading.ColumnDefinitions = new(compact ? "*" : "*,Auto");
+        var actions = this.FindControl<StackPanel>("CollectionActions")!; Grid.SetColumn(actions, compact ? 0 : 1); Grid.SetRow(actions, compact ? 1 : 0);
+        this.FindControl<ScrollViewer>("QueueScroll")!.MaxHeight = Math.Max(180, ClientSize.Height - 550 - (compact ? 95 : 0) - (_vm.HasRecovered ? 66 : 0) - (_vm.IsSelecting ? 60 : 0));
         this.FindControl<Border>("SettingsPanel")!.Width = Math.Min(414, Math.Max(0, ClientSize.Width - 24));
         this.FindControl<TextBlock>("HealthStatus")!.IsVisible = ClientSize.Width >= 1000;
         var quick = this.FindControl<Grid>("QuickInfo")!; quick.ColumnDefinitions = new(compact ? "*" : "*,Auto");
@@ -113,6 +114,8 @@ public partial class MainWindow : Window
         if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.OemComma) { if (!_vm.IsSettingsOpen) _vm.OpenSettings(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.L) { UrlInput.Focus(); UrlInput.SelectAll(); UrlInput.BringIntoView(); args.Handled = true; }
+        if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.F) { var search = this.FindControl<TextBox>("QueueSearch")!; search.Focus(); search.SelectAll(); search.BringIntoView(); args.Handled = true; }
+        if (!_vm.IsSettingsOpen && args.Key == Key.Escape && _vm.IsSelecting) { _vm.IsSelecting = false; args.Handled = true; }
     }
     private void OnUrlKeyDown(object? sender, KeyEventArgs args)
     {

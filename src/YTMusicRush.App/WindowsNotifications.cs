@@ -5,20 +5,23 @@ namespace YTMusicRush.App;
 
 internal static class WindowsNotifications
 {
+    private static CancellationTokenSource? _lifetime;
     // Native Windows balloon notifications; other platforms keep Avalonia's in-app notice.
-    public static void Show(Window window, string title, string message)
+    public static void Show(Window window, string title, string message, bool error = false)
     {
         if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle() is not { } handle) return;
         var data = new NotifyIconData
         {
             Size = (uint)Marshal.SizeOf<NotifyIconData>(), Window = handle.Handle, Id = 23, Flags = 2 | 4 | 16,
             Icon = LoadIconW(IntPtr.Zero, (IntPtr)32516), Tip = "YTMusicRush", Info = message.Length > 240 ? message[..240] : message,
-            InfoTitle = title, InfoFlags = 1
+            InfoTitle = title, InfoFlags = error ? 2u : 1u
         };
-        if (!Shell_NotifyIconW(0, ref data)) return;
-        _ = RemoveAsync(data);
+        // Update an existing tray entry when another batch arrives before its timeout.
+        if (!Shell_NotifyIconW(1, ref data) && !Shell_NotifyIconW(0, ref data)) return;
+        _lifetime?.Cancel(); _lifetime?.Dispose(); _lifetime = new();
+        _ = RemoveAsync(data, _lifetime.Token);
     }
-    private static async Task RemoveAsync(NotifyIconData data) { await Task.Delay(10000); Shell_NotifyIconW(2, ref data); }
+    private static async Task RemoveAsync(NotifyIconData data, CancellationToken token) { try { await Task.Delay(10000, token); Shell_NotifyIconW(2, ref data); } catch (OperationCanceledException) { } }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NotifyIconData
     {

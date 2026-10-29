@@ -36,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
     public string DownloadLabel => IsAdding ? "Preparando…" : "Baixar MP3";
     private bool _isReady;
-    public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) DownloadCommand.Refresh(); } }
+    public bool IsReady { get => _isReady; private set { if (Set(ref _isReady, value)) { DownloadCommand.Refresh(); RefreshSelection(); } } }
     private bool _isCheckingTools = true;
     public bool IsCheckingTools { get => _isCheckingTools; private set { if (Set(ref _isCheckingTools, value)) Raise(nameof(HasToolProblem)); } }
     public bool HasToolProblem => !IsCheckingTools && !IsReady;
@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<DownloadJob> Jobs { get; } = [];
     public ObservableCollection<DownloadJob> VisibleJobs { get; } = [];
     private string _filter = "all";
-    public string Filter { get => _filter; set { if (Set(ref _filter, value)) { Raise(nameof(AllFilter)); Raise(nameof(ActiveFilter)); Raise(nameof(CompletedFilter)); RefreshVisible(); } } }
+    public string Filter { get => _filter; set { if (FilterOptions.Any(o => o.Key == value) && Set(ref _filter, value)) { Raise(nameof(SelectedFilter)); Raise(nameof(AllFilter)); Raise(nameof(ActiveFilter)); Raise(nameof(CompletedFilter)); RefreshVisible(); } } }
     public bool AllFilter => Filter == "all";
     public bool ActiveFilter => Filter == "active";
     public bool CompletedFilter => Filter == "completed";
@@ -90,8 +90,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public int CompletedCount => Jobs.Count(job => job.IsCompleted);
     public bool HasFinished => Jobs.Any(job => job.IsCompleted);
     public bool IsEmpty => VisibleJobs.Count == 0;
-    public string EmptyTitle => Filter == "all" ? "Dê play na sua coleção." : Filter == "active" ? "Tudo em dia por aqui." : "Suas músicas vão aparecer aqui.";
-    public string EmptyHint => Filter == "all" ? "Cole um link acima. A gente cuida do resto." : "Seus downloads aparecerão nesta aba.";
+    public string EmptyTitle => Search.Trim().Length > 0 ? "Nenhuma música encontrada." : Filter == "all" ? "Dê play na sua coleção." : Filter == "active" ? "Tudo em dia por aqui." : "Suas músicas vão aparecer aqui.";
+    public string EmptyHint => Search.Trim().Length > 0 ? "Tente outro título ou artista, ou limpe os filtros." : Filter == "all" ? "Cole um link acima. A gente cuida do resto." : "Não há downloads neste estado. Escolha outro filtro.";
     public string FooterText => Jobs.Any(job => job.IsBusy) ? $"{Jobs.Count(job => job.IsBusy)} música(s) a caminho" : "Pronto para a sua próxima descoberta";
     public RelayCommand DownloadCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
@@ -108,15 +108,15 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public RelayCommand PlaylistCommand { get; }
     public RelayCommand CancelPlaylistCommand { get; }
     public RelayCommand ResumeRecoveredCommand { get; }
-    public event Action<DownloadJob>? DownloadCompleted;
     public MainViewModel()
     {
+        InitializeQueueCommands();
         DownloadCommand = new(() => Run(SubmitAsync), () => !IsAdding && IsReady && !string.IsNullOrWhiteSpace(Url));
         OpenSettingsCommand = new(OpenSettings); CloseSettingsCommand = new(() => IsSettingsOpen = false);
         SaveSettingsCommand = new(() => Run(SaveSettingsAsync)); RestoreCommand = new(() => { _draft = new() { Destination = Settings.Destination }; RefreshDraft(); SetTheme(_draft.Theme); });
         ThemeCommand = new(() => Run(async () => { Settings.Theme = Settings.Theme switch { "dark" => "light", "light" => "system", _ => "dark" }; ApplyTheme(); await SaveAsync(); }));
         OpenFolderCommand = new(() => OpenFolder());
-        ClearCommand = new(() => _queue?.ClearFinished());
+        ClearCommand = new(ClearFinished);
         AllCommand = new(() => Filter = "all"); ActiveCommand = new(() => Filter = "active"); CompletedCommand = new(() => Filter = "completed");
         OnlyTrackCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, false)); });
         PlaylistCommand = new(() => { if (Playlist is { } parsed) Run(() => EnqueueAsync(parsed, true)); });
@@ -131,8 +131,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         var tools = ToolPaths.Locate(toolDirectory);
         _tools = tools;
         _queue = new(tools, Settings, _state.Jobs, processRunner);
-        _queue.Changed += () => Dispatcher.UIThread.Post(() => { if (!_disposed) ScheduleSave(SyncJobs()); });
-        _queue.Completed += job => Dispatcher.UIThread.Post(() => { ShowToast($"{job.Title} está pronta para ouvir."); if (Settings.Notifications) DownloadCompleted?.Invoke(job); });
+        _queue.Changed += OnQueueChanged;
+        _queue.Completed += job => Dispatcher.UIThread.Post(() => QueueNotice(false));
+        _queue.Failed += job => Dispatcher.UIThread.Post(() => QueueNotice(true));
         _queue.Diagnostic += (id, error) => { try { File.AppendAllText(Path.Combine(dataDirectory, "download-errors.log"), $"{DateTimeOffset.Now:O} {id}\n{DownloadErrors.Sanitize(error)}\n"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } };
         SyncJobs(); ApplyTheme(); Raise(nameof(QualityLabel)); Raise(nameof(DestinationLabel));
         await RefreshToolsCoreAsync();
@@ -195,6 +196,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public void Reorder(string fromId, string targetId)
     {
         if (_queue is null || fromId == targetId) return;
+        if (!CanReorder) { ShowToast("Escolha Ordem da fila para reorganizar as músicas."); return; }
         var ids = _queue.Snapshot.Select(job => job.Id).ToList(); var from = ids.IndexOf(fromId); var to = ids.IndexOf(targetId);
         if (from < 0 || to < 0) return; ids.RemoveAt(from); ids.Insert(to, fromId);
         try { _queue.Reorder(ids); } catch (ArgumentException ex) { ShowToast(ex.Message, true); }
@@ -220,23 +222,24 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         RefreshToolActions();
         var snapshots = _queue.Snapshot;
         var checkpoint = Jobs.Count != snapshots.Count || snapshots.Where((job, index) => Jobs[index].Id != job.Id || Jobs[index].Status != job.Status).Any();
-        foreach (var existing in Jobs.Where(job => snapshots.All(item => item.Id != job.Id)).ToList()) Jobs.Remove(existing);
+        var ids = snapshots.Select(j => j.Id).ToHashSet();
+        var viewChanged = checkpoint;
+        foreach (var existing in Jobs.Where(job => !ids.Contains(job.Id)).ToList()) Jobs.Remove(existing);
         foreach (var snapshot in snapshots)
         {
-            var existing = Jobs.FirstOrDefault(job => job.Id == snapshot.Id);
-            if (existing is null) Jobs.Add(snapshot); else existing.Apply(snapshot);
+            if (!_jobsById.TryGetValue(snapshot.Id, out var existing)) Jobs.Add(snapshot);
+            else { viewChanged |= existing.Title != snapshot.Title || existing.Channel != snapshot.Channel; existing.Apply(snapshot); }
         }
-        for (var index = 0; index < snapshots.Count; index++) { var current = Jobs.ToList().FindIndex(job => job.Id == snapshots[index].Id); if (current != index) Jobs.Move(current, index); }
-        Raise(nameof(TotalCount)); Raise(nameof(ActiveCount)); Raise(nameof(CompletedCount)); Raise(nameof(HasFinished)); Raise(nameof(FooterText)); RefreshVisible();
+        if (checkpoint) for (var index = 0; index < snapshots.Count; index++) { if (Jobs[index].Id != snapshots[index].Id) Jobs.Move(Jobs.IndexOf(_jobsById[snapshots[index].Id]), index); }
+        RefreshQueueCounts(); if (viewChanged) RefreshVisible();
         if (RecoveredCount > 0) RecoveredCount = Jobs.Count(job => job.CanResume);
         return checkpoint;
     }
-    private void RefreshVisible()
+    private int _queueSyncPosted;
+    private void OnQueueChanged()
     {
-        var desired = Jobs.Where(job => Filter == "all" || (Filter == "active" ? job.IsActive : job.IsCompleted)).ToList();
-        foreach (var job in VisibleJobs.Where(job => !desired.Contains(job)).ToList()) VisibleJobs.Remove(job);
-        for (var i = 0; i < desired.Count; i++) { var at = VisibleJobs.IndexOf(desired[i]); if (at < 0) VisibleJobs.Insert(i, desired[i]); else if (at != i) VisibleJobs.Move(at, i); }
-        Raise(nameof(IsEmpty)); Raise(nameof(EmptyTitle)); Raise(nameof(EmptyHint));
+        if (Interlocked.Exchange(ref _queueSyncPosted, 1) != 0) return;
+        Dispatcher.UIThread.Post(() => { Interlocked.Exchange(ref _queueSyncPosted, 0); if (!_disposed) ScheduleSave(SyncJobs()); }, DispatcherPriority.Background);
     }
     private void ScheduleSave(bool checkpoint)
     {
@@ -265,6 +268,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true; await _saveShutdown.CancelAsync(); _toastDelay?.Cancel();
+        if (_noticeTask is not null) await _noticeTask;
         await _toolShutdown.CancelAsync(); if (_toolTask is not null) { try { await _toolTask; } catch (OperationCanceledException) { } }
         if (_progressSave is not null) await _progressSave;
         if (_queue is not null) { await _queue.DisposeAsync(); await SaveAsync(); }
