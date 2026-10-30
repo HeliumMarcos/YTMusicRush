@@ -97,11 +97,13 @@ public sealed class UpdateUiTests
         Assert.Contains(networkFailure ? "Não foi possível" : "cancelada", vm.AppUpdateMessage); Assert.Equal(0, launches); Assert.False(File.Exists(Path.Combine(profile, "updates", "YTMusicRush-99.0.0-win-x64-Setup.exe.partial")));
         vm.InstallAppUpdateCommand.Execute(null); Assert.True(vm.IsUpdateIndeterminate); Assert.Equal(0, vm.UpdateProgress); vm.CancelUpdateCommand.Execute(null); await Until(() => !vm.IsUpdateBusy); Assert.Equal(0, launches); window.Close();
     }
-    [AvaloniaFact]
-    public async Task BackgroundWindowHidesOnlyOnInitialOpen()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public async Task NormalStartupShowsWindowAndExplicitBackgroundHidesOnlyOnInitialOpen(bool startInBackground)
     {
-        await using var vm = new MainViewModel(); var window = new MainWindow(vm, false, true); window.Show(); Dispatcher.UIThread.RunJobs();
-        Assert.False(window.IsVisible); window.Show(); Dispatcher.UIThread.RunJobs(); Assert.True(window.IsVisible); window.Close();
+        await using var vm = new MainViewModel(); var window = new MainWindow(vm, false, startInBackground); window.Show(); Dispatcher.UIThread.RunJobs();
+        Assert.Equal(!startInBackground, window.IsVisible); Assert.Equal(!startInBackground, window.ShowInTaskbar);
+        window.Show(); Dispatcher.UIThread.RunJobs(); Assert.True(window.IsVisible); window.Close();
     }
     [AvaloniaTheory]
     [InlineData(640, false)] [InlineData(1220, false)] [InlineData(640, true)] [InlineData(1220, true)]

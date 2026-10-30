@@ -6,7 +6,7 @@ Aplicativo desktop para baixar áudio do YouTube em MP3. Escrito em **C# sobre .
 
 ## Instalar
 
-Baixe `YTMusicRush-1.3.10-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
+Baixe `YTMusicRush-1.3.11-win-x64-Setup.exe` na [página de releases](https://github.com/HeliumMarcos/YTMusicRush/releases). O repositório e suas releases são privados: é necessário ter acesso à conta ou ao projeto.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg/ffprobe 9.0.2 e Node. Não é necessário instalar dependências separadamente. Ele cria um atalho no menu Iniciar e oferece um atalho na área de trabalho. A desinstalação aparece nas configurações de aplicativos do Windows.
 
@@ -44,7 +44,7 @@ O instalador inclui a extensão. Abra **Configurações → Extensão do Chrome 
 
 A extensão é distribuída localmente, fora da Chrome Web Store. O clique usa as preferências salvas no aplicativo. Veja [instruções e funcionamento](docs/CHROME-EXTENSION.md).
 
-Vídeos avulsos enviados pela extensão entram em segundo plano; **Ver na fila** abre o app após a confirmação. Endereços com vídeo e playlist abrem o aplicativo para sua escolha, sem enfileirar nada antes dela. Após instalar esta versão, recarregue a extensão em `chrome://extensions` e a página do YouTube.
+Se o aplicativo estiver fechado, clicar em **Baixar MP3** na extensão abre sua janela e envia o link. Se já estiver em execução, o pedido reutiliza a instância existente; **Ver na fila** revela a janela quando você desejar. Endereços com vídeo e playlist abrem o aplicativo para sua escolha, sem enfileirar nada antes dela. Após instalar esta versão, recarregue a extensão em `chrome://extensions` e a página do YouTube.
 
 ## Atualizar
 

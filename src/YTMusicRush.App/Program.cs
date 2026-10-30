@@ -31,7 +31,7 @@ internal static class Program
     private static Task<int> RunNativeHostAsync(string origin) => BrowserNativeHost.RunAsync(origin, Console.OpenStandardInput(), Console.OpenStandardOutput(), async (request, token) =>
     {
         if (request.Action == "ping") return new(true, "YTMusicRush conectado.", ProductVersion.Current, Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
-        return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory, Arguments = request.Action == "download" ? "--background" : "" }), token: token);
+        return await BrowserBridgeClient.SendAsync(request, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory }), token: token);
     });
 }
 

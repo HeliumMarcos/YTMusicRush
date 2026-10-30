@@ -2,6 +2,10 @@
 
 Windows x64, 28 de outubro de 2026.
 
+## Atualização 1.3.11 — abertura visível pela extensão
+
+O conector inicia o aplicativo sem `--background` quando o canal não está disponível. Testes de janela conferem início normal visível/com ícone na barra e preservação do início explicitamente em segundo plano. Ensaios com canal isolado conferem espera da inicialização, vídeo avulso, vídeo com playlist e ação de mostrar, com entrega única e sem nova abertura ao reutilizar o canal. Instalador/release em preparação; instalação manual pelo proprietário.
+
 ## Atualização 1.3.10 — progresso no aviso da tela principal
 
 Barra, porcentagem e cancelamento no aviso de atualização, sincronizados com as configurações. Teste HTTP controlado aguarda antes dos primeiros bytes, transfere 25%, mantém a operação ativa ao trocar de painel e simula cancelamento/falha de rede. Confere largura da barra equivalente a 25%, retorno das ações, remoção do parcial, nova tentativa zerada e nenhuma chamada ao instalador. Layout conferido nos temas claro/escuro em 640/1220 DIPs, mantendo a densidade dos componentes.

@@ -83,13 +83,20 @@ public sealed class BrowserBridgeTests
         Assert.Equal(1, count);
     }
 
-    [Fact]
-    public async Task ClientStartsApplicationAndWaitsForItsPipe()
+    [Theory]
+    [InlineData("download", "https://youtu.be/jNQXAC9IVRw")]
+    [InlineData("download", "https://www.youtube.com/watch?v=pFspg6nkuRk&list=RDGMEMFDHdtbQF5jLxlUZMleBN_w&index=2")]
+    [InlineData("show", null)]
+    public async Task ClientStartsApplicationWaitsForItsPipeAndReusesRunningInstance(string action, string? url)
     {
-        var pipeName = "YTMusicRush.Tests." + Guid.NewGuid().ToString("N"); var launches = 0;
-        await using var server = new BrowserBridgeServer((_, _) => Task.FromResult(new BrowserReply(true, "Aberto.")), pipeName);
-        var reply = await BrowserBridgeClient.SendAsync(new("ping"), () => { launches++; server.Start(); }, pipeName, Token);
-        Assert.True(reply.Ok); Assert.Equal(1, launches);
+        var pipeName = "YTMusicRush.Tests." + Guid.NewGuid().ToString("N"); var launches = 0; var received = new List<BrowserRequest>();
+        await using var server = new BrowserBridgeServer((request, _) => { received.Add(request); return Task.FromResult(new BrowserReply(true, "Aberto.")); }, pipeName);
+        var request = new BrowserRequest(action, url, Guid.NewGuid().ToString());
+        void Start() { launches++; server.Start(); }
+        Assert.True((await BrowserBridgeClient.SendAsync(request, Start, pipeName, Token)).Ok);
+        Assert.Equal(BrowserIntegration.Normalize(request), Assert.Single(received)); Assert.Equal(1, launches);
+        Assert.True((await BrowserBridgeClient.SendAsync(request, Start, pipeName, Token)).Ok);
+        Assert.Single(received); Assert.Equal(1, launches);
     }
 
     private sealed class FragmentedStream(byte[] bytes) : MemoryStream(bytes)

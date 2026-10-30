@@ -1,0 +1,24 @@
+{
+  "nodePassed": 8,
+  "installerExecuted": false,
+  "startup": {
+    "runningInstanceReused": true,
+    "windowTests": "Avalonia headless",
+    "explicitBackgroundPreserved": true,
+    "videoDelivered": true,
+    "mixedLinkDelivered": true,
+    "normalWindowVisible": true,
+    "showDelivered": true,
+    "normalWindowInTaskbar": true,
+    "duplicateRequestHandledOnce": true,
+    "waitsForStartup": true,
+    "pipeTests": "isolated current-user named pipe"
+  },
+  "version": "1.3.11",
+  "dotnetLocal": {
+    "passed": 198,
+    "realAudioTools": true,
+    "failed": 0,
+    "skipped": 0
+  }
+}

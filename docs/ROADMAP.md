@@ -15,6 +15,12 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 
 Assinatura/certificado, eventual publicação na loja e etapa 8 adiados pelo proprietário para outra oportunidade. Correções do uso atual continuam independentes dessas expansões.
 
+## Abrir o aplicativo fechado pela extensão — versão 1.3.11 em preparação
+
+- O conector deixa de passar `--background` ao iniciar o aplicativo fechado. O clique na extensão abre a janela normal, com ícone na barra de tarefas, e aguarda o canal ficar pronto antes de entregar o link.
+- Com o aplicativo já em execução, o canal existente é reutilizado. Repetir o mesmo pedido não inicia outra instância nem duplica o processamento. A escolha de vídeo/playlist permanece preservada.
+- Regressões cobrem início normal visível, início explícito em segundo plano, espera do canal, envio de vídeo/vídeo com playlist/ação de mostrar e reuso da instância. Instalador e release em preparação; nenhuma instalação será executada neste computador. Expansões adiadas permanecem adiadas.
+
 ## Progresso no aviso de atualização — versão 1.3.10
 
 - O aviso da tela principal mostra barra, porcentagem e **Cancelar download**, compartilhando os dados com as configurações. Indicação indeterminada enquanto aguarda resposta; a porcentagem acompanha os bytes recebidos. Ações de iniciar/adiar ficam ocultas durante a operação e retornam após cancelamento/falha. O aviso acompanha apenas a operação do aplicativo.
