@@ -1,0 +1,32 @@
+{
+  "dotnet": {
+    "realAudioTools": true,
+    "skipped": 0,
+    "passed": 198,
+    "failed": 0
+  },
+  "installerExecuted": false,
+  "node": {
+    "failed": 0,
+    "passed": 12
+  },
+  "scope": "Atualização da extensão local após atualização do app",
+  "packaging": "pending",
+  "version": "1.3.12",
+  "chromium": {
+    "extensionId": "fdjdjedbnfebocdbjfkpildhcmcobmjc",
+    "from": "90.0.1",
+    "to": "90.0.2",
+    "developerMode": true,
+    "realAlarm": true,
+    "uncommittedFilesDeferred": true,
+    "pendingRequestDeferred": true,
+    "runtimeReload": true,
+    "existingTabReinjected": true,
+    "pageNotReloaded": true,
+    "duplicateButtonPrevented": true,
+    "postUpdateRequestDeliveredOnce": true,
+    "personalProfileChanged": false,
+    "installerExecuted": false
+  }
+}

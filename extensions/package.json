@@ -2,6 +2,6 @@
   "name": "ytmusicrush-chrome",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.test.mjs", "test:browser": "node tests/browser-check.mjs" },
+  "scripts": { "test": "node --test tests/*.test.mjs", "test:browser": "node tests/browser-check.mjs", "test:updates": "node tests/local-update-browser.mjs" },
   "devDependencies": { "playwright": "1.64.1" }
 }

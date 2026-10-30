@@ -59,7 +59,7 @@ test("public key, native origins and minimum permissions agree", async () => {
   const digest = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest("hex").slice(0, 32);
   const actualId = digest.replace(/[0-9a-f]/g, char => String.fromCharCode(97 + parseInt(char, 16)));
   assert.equal(actualId, extensionId); assert.deepEqual(host.allowed_origins, [`chrome-extension://${extensionId}/`]);
-  assert.deepEqual(manifest.permissions, ["nativeMessaging"]); assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.permissions, ["nativeMessaging", "alarms", "scripting"]); assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.host_permissions, manifest.content_scripts[0].matches);
   assert.equal(manifest.content_scripts[0].all_frames, false);
 });

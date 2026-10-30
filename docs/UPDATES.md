@@ -14,6 +14,10 @@ O instalador solicita o fechamento normal do app. Se ele não responder, encerra
 
 Não existe certificado de assinatura do projeto configurado nesta entrega. A verificação usa HTTPS e SHA-256 de fontes esperadas. Assinatura Authenticode e validação de um editor específico dependem da disponibilização do certificado.
 
+## Extensão local do Chrome
+
+Desde 1.3.12, os arquivos da extensão acompanham o instalador e a extensão recarrega automaticamente após detectar o pacote completo. A primeira migração exige recarregar a extensão e o YouTube uma vez; primeiras ativações permanecem manuais. Mantenha o Modo do desenvolvedor ligado e use a pasta fixa do app. Consulte [Atualizações da extensão](EXTENSION-UPDATES.md).
+
 ## yt-dlp, FFmpeg e ffprobe
 
 Em **Ferramentas e diagnóstico**, confira as versões instaladas e consulte as disponíveis. O yt-dlp mantém sua atualização independente. **FFmpeg e ffprobe** são atualizados juntos, a partir do ZIP estável de `GyanD/codexffmpeg`, distribuição Windows referenciada pelo projeto FFmpeg. Os dois executáveis precisam pertencer ao mesmo pacote e passar na verificação de versão/execução.

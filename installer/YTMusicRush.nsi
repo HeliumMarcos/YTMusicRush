@@ -106,7 +106,10 @@ FunctionEnd
 Section "YTMusicRush (obrigatório)" MainSection
   SectionIn RO
   SetOutPath "$INSTDIR"
-  File /r "${PUBLISH_DIR}\*"
+  ClearErrors
+  File /r /x update-state.json "${PUBLISH_DIR}\*"
+  IfErrors 0 +2
+  Abort "Não foi possível copiar todos os arquivos. Feche o aplicativo e tente novamente."
   WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge" "" "$INSTDIR\com.ytmusicrush.bridge.json"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\YTMusicRush"
@@ -126,6 +129,10 @@ Section "YTMusicRush (obrigatório)" MainSection
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "DisplayIcon" "$INSTDIR\YTMusicRush.exe"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMusicRush" "NoRepair" 1
+  ; Commit the local extension version only after every payload file has been copied.
+  SetOutPath "$INSTDIR\ChromeExtension"
+  File "${PUBLISH_DIR}\ChromeExtension\update-state.json"
+  SetOutPath "$INSTDIR"
 SectionEnd
 
 Section /o "Atalho na área de trabalho" DesktopSection

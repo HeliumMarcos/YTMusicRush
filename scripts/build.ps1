@@ -8,7 +8,7 @@ try {
     if (-not $SkipTests) { & $Dotnet test YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
     if (-not $SkipTests) {
         $nodePath = Join-Path $projectRoot 'bin\node.exe'; if (-not (Test-Path -LiteralPath $nodePath)) { $nodePath = 'node' }
-        & $nodePath --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
+        & $nodePath --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs extensions/tests/local-updates.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
     }
     $publishPath = Join-Path $projectRoot ('artifacts\publish\' + $Runtime)
     & $Dotnet publish src/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
@@ -25,7 +25,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $projectRoot 'tools\manifest.json') -Destination (Join-Path $licensePath 'tools-manifest.json') -Force
     $extensionPath = Join-Path $publishPath 'ChromeExtension'
     New-Item -ItemType Directory -Path $extensionPath -Force | Out-Null
-    Copy-Item -Path (Join-Path $projectRoot 'extensions\chrome\*') -Destination $extensionPath -Force
+    Copy-Item -Path (Join-Path $projectRoot 'extensions\chrome\*') -Exclude '*.pem','*.key','*.crx' -Destination $extensionPath -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'extensions\com.ytmusicrush.bridge.json') -Destination $publishPath -Force
     $extensionManifestPath = Join-Path $extensionPath 'manifest.json'
     $extensionManifest = Get-Content -LiteralPath $extensionManifestPath -Raw | ConvertFrom-Json
@@ -34,6 +34,10 @@ try {
     [IO.File]::WriteAllText($extensionManifestPath, ($extensionManifest | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
     $optionsHtml = Join-Path $extensionPath 'options.html'
     [IO.File]::WriteAllText($optionsHtml, [IO.File]::ReadAllText($optionsHtml).Replace($sourceExtensionVersion, $appVersion), [Text.UTF8Encoding]::new($false))
+    $publicHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Convert]::FromBase64String($extensionManifest.key))).ToLowerInvariant()
+    $extensionId = ($publicHash.Substring(0,32).ToCharArray() | ForEach-Object { [char](97 + [Convert]::ToInt32([string]$_,16)) }) -join ''
+    $updateState = @{schema=1;extensionId=$extensionId;version=$appVersion} | ConvertTo-Json
+    [IO.File]::WriteAllText((Join-Path $extensionPath 'update-state.json'), $updateState, [Text.UTF8Encoding]::new($false))
     $releasePath = Join-Path $projectRoot 'artifacts\release'; New-Item -ItemType Directory -Path $releasePath -Force | Out-Null
     $extensionZip = Join-Path $releasePath "YTMusicRush-$appVersion-Chrome.zip"
     Compress-Archive -Path (Join-Path $extensionPath '*') -DestinationPath $extensionZip -Force

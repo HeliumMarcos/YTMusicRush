@@ -20,11 +20,12 @@ jobs:
         with:
           node-version: '24.18.0'
           package-manager-cache: false
-      - run: node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs
+      - run: node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs extensions/tests/local-updates.test.mjs
       - run: npm ci --prefix extensions --ignore-scripts
       - run: npx playwright install chromium --no-shell
         working-directory: extensions
       - run: node extensions/tests/browser-check.mjs
+      - run: node extensions/tests/local-update-browser.mjs
       - run: dotnet test YTMusicRush.slnx -c Release --no-restore --logger "trx;LogFileName=tests.trx"
       - uses: actions/upload-artifact@v7
         if: always()

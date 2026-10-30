@@ -1,6 +1,6 @@
 # Plano de melhorias — YTMusicRush
 
-Planejamento consolidado até a versão 1.3.11. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
+Planejamento consolidado até a versão 1.3.12. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |
 |---|---|---|---|---|
@@ -180,3 +180,8 @@ Solicitação adicional do proprietário; implementada na etapa 7 (1.3.6), sem a
 Ao concluir uma etapa, apresentar ao proprietário o que foi feito, como foi verificado, os caminhos do instalador/release e o que ainda falta, identificando a próxima etapa.
 
 Referências da análise: [4K Video Downloader](https://www.4kdownload.com/products/videodownloader-42), [Stacher](https://s7.stacher.io/), [Motrix — recuperação](https://motrix.app/manual/interface-overview/), [Avalonia — acessibilidade](https://docs.avaloniaui.net/docs/app-development/accessibility), [Avalonia — layouts](https://docs.avaloniaui.net/docs/layout/responsive-layouts). Este plano organiza as lacunas verificadas no código; não declara as etapas futuras implementadas.
+
+## Atualização local da extensão — versão 1.3.12
+
+- Etapa 7: detectar o pacote local após instalar/atualizar o app, aguardar pedidos pendentes e restaurar o botão em abas existentes. ID preservado, sem CRX, chave privada ou código remoto. [Preparação única e limites](EXTENSION-UPDATES.md).
+- Validação e empacotamento em andamento. Primeira ativação continua manual; certificado/loja e etapa 8 permanecem adiados. Nenhuma instalação automática neste computador.

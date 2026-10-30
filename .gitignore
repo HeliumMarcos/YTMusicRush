@@ -15,5 +15,7 @@ TestResults/
 *.user
 *.log
 *.pfx
+*.pem
+*.crx
 *.snk
 .DS_Store

@@ -1,5 +1,9 @@
 (() => {
-  if (window.top !== window || document.getElementById("ytmusicrush-controls")) return;
+  if (window.top !== window) return;
+  document.dispatchEvent(new Event('ytmusicrush-dispose'));
+  document.getElementById("ytmusicrush-controls")?.remove();
+  const version = chrome.runtime.getManifest().version;
+  let observer, frame, disposed = false;
   let host, button, status, help, viewQueue, currentVideo, pendingVideo, scheduled = false;
   const currentUrl = () => {
     const url = new URL(location.href);
@@ -11,6 +15,7 @@
   };
   function create() {
     host = document.createElement("div"); host.id = "ytmusicrush-controls";
+    host.dataset.extensionVersion = version;
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = `:host{display:block;box-sizing:border-box;width:100%;min-width:0;margin:0 0 8px;font-family:Roboto,Arial,sans-serif;color:#202b38}:host([data-layout="theater"]){padding:8px 16px 0}:host-context(html[dark]){color:#f5f5f7}.row{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;min-height:30px}button{font:600 12px/1.2 Roboto,Arial,sans-serif;cursor:pointer}#download{display:flex;box-sizing:border-box;align-items:center;gap:6px;min-height:30px;padding:6px 11px;background:linear-gradient(125deg,#0078cf,#0068c5);border:1px solid #359ce4;border-radius:16px;color:#fff;white-space:nowrap}#download:hover{background:#0068c5}#download:focus-visible,#help:focus-visible,#view-queue:focus-visible{outline:3px solid #72c6ff;outline-offset:3px}#download:disabled{cursor:wait;opacity:.7}.brand{font-size:11px;line-height:1.2;white-space:nowrap;color:#52657a}:host-context(html[dark]) .brand{color:#b9c5d3}#status{font-size:12px;line-height:1.4;margin:4px 0 0 auto;max-width:650px;text-align:right}#status:empty{display:none}#help{border:0;background:transparent;color:#0065b8;padding:5px;font-size:11px}:host-context(html[dark]) #help{color:#72c6ff}#help[hidden],#view-queue[hidden]{display:none}#view-queue{background:transparent;border:0;color:#0065b8;font-size:11px;padding:5px}:host-context(html[dark]) #view-queue{color:#72c6ff}svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}`;
@@ -43,6 +48,8 @@
   }
   function mount() {
     scheduled = false;
+    if (disposed) return;
+    if (host && document.getElementById('ytmusicrush-controls') && document.getElementById('ytmusicrush-controls') !== host) { dispose(); return; }
     const video = currentUrl();
     if (!video) { host?.remove(); currentVideo = null; return; }
     const shorts = location.pathname.startsWith("/shorts/");
@@ -66,8 +73,13 @@
     else if (host.parentNode !== anchor.parentNode || host.nextElementSibling !== anchor) anchor.before(host);
     button.disabled = pendingVideo !== undefined && pendingVideo !== null;
   }
-  const schedule = () => { if (!scheduled) { scheduled = true; requestAnimationFrame(mount); } };
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["theater", "fullscreen", "is-active", "active"] });
+  const schedule = () => { if (!disposed && !scheduled) { scheduled = true; frame = requestAnimationFrame(mount); } };
+  function receive(message, sender, respond) { if (sender.id === chrome.runtime.id && message?.type === 'YTMUSICRUSH_CONTENT_PING') respond({ version }); }
+  function dispose() { disposed = true; observer?.disconnect(); cancelAnimationFrame(frame); host?.remove(); document.removeEventListener('ytmusicrush-dispose', dispose); document.removeEventListener('yt-navigate-finish', schedule); window.removeEventListener('popstate', schedule); document.removeEventListener('fullscreenchange', schedule); try { chrome.runtime.onMessage.removeListener(receive); } catch {} }
+  observer = new MutationObserver(schedule);
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["theater", "fullscreen", "is-active", "active"] });
+  document.addEventListener('ytmusicrush-dispose', dispose);
+  chrome.runtime.onMessage.addListener(receive);
   document.addEventListener("yt-navigate-finish", schedule); window.addEventListener("popstate", schedule);
   document.addEventListener("fullscreenchange", schedule);
   schedule();

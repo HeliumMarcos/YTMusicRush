@@ -9,7 +9,7 @@ A extensão coloca um botão **Baixar MP3** acima do vídeo, à direita no YouTu
 3. No Chrome, digite `chrome://extensions`, ative **Modo do desenvolvedor** e clique em **Carregar sem compactação**.
 4. Selecione a pasta `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension` e recarregue o YouTube.
 
-O instalador registra a comunicação local com o Chrome. A extensão acompanha o app e também está disponível como ZIP na release. Para o uso diário, prefira a pasta do aplicativo, que é atualizada pelo instalador. Após uma atualização, clique em Recarregar na página de extensões e recarregue a página do YouTube.
+O instalador registra a comunicação local com o Chrome. A extensão acompanha o app e também está disponível como ZIP na release. Para o uso diário, prefira a pasta do aplicativo, que é atualizada pelo instalador. Na primeira migração para 1.3.12, recarregue a extensão e as páginas do YouTube. Depois, mantendo o Modo do desenvolvedor ligado, o atualizador local detecta novas versões copiadas pelo instalador, espera pedidos pendentes e restaura o botão nas abas existentes. Consulte [Atualizações da extensão](EXTENSION-UPDATES.md).
 
 A instalação local segue o [procedimento oficial do Chrome para extensões sem compactação](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked). Esta entrega não está publicada na Chrome Web Store e não ativa uma extensão silenciosamente no seu perfil.
 
@@ -21,7 +21,7 @@ O host nativo é o próprio `YTMusicRush.exe`, em um modo sem janela reconhecido
 
 Desde 1.3.11, se o aplicativo estiver fechado, clicar em **Baixar MP3** inicia o YTMusicRush com a janela visível e o ícone na barra de tarefas, antes de confirmar o pedido. O conector aguarda o aplicativo estar pronto para receber o link. Se já estiver em execução, o pedido reutiliza a mesma instância; **Ver na fila** revela a janela quando você quiser. Desde 1.3.9, vídeo com playlist abre a janela para a escolha. O atalho do aplicativo também revela uma instância que já estava em segundo plano. Ao trocar de vídeo ou playlist, o estado e a ação de visualizar a fila são reiniciados. Encerrar a janela encerra o aplicativo; um próximo clique na extensão o inicia novamente com a janela visível.
 
-Desde a versão 1.2.1, o service worker consulta a URL atual com `chrome.tabs.get` antes de validar o vídeo. Isso permite trocar de vídeo pelas recomendações sem recarregar a página; `sender.url` pode continuar apontando para o documento inicial. As permissões de host ficam restritas aos mesmos três endereços do YouTube declarados nos content scripts. Não há permissão para consultar endereços de outras páginas. Após atualizar, recarregue a extensão e a página do YouTube.
+Desde a versão 1.2.1, o service worker consulta a URL atual com `chrome.tabs.get` antes de validar o vídeo. Isso permite trocar de vídeo pelas recomendações sem recarregar a página; `sender.url` pode continuar apontando para o documento inicial. As permissões de host ficam restritas aos mesmos três endereços do YouTube declarados nos content scripts. Não há permissão para consultar endereços de outras páginas. Para migrar de versões anteriores a 1.3.12, recarregue a extensão e a página do YouTube uma vez.
 
 - Host: `com.ytmusicrush.bridge`.
 - ID fixo da extensão: `fdjdjedbnfebocdbjfkpildhcmcobmjc`.
@@ -36,10 +36,11 @@ Referências: [Native Messaging](https://developer.chrome.com/docs/extensions/de
 ## Testar
 
 ```powershell
-node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs
+node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs extensions/tests/local-updates.test.mjs
 npm ci --prefix extensions
 ./extensions/node_modules/.bin/playwright install chromium --no-shell
 node extensions/tests/browser-check.mjs
+node extensions/tests/local-update-browser.mjs
 ```
 
 O teste de navegador usa um perfil isolado do Chromium e uma página de teste com a estrutura do YouTube. Confere o botão, bloqueio de clique sintético, navegação interna, reinserção do player e remoção em páginas sem vídeo. Não modifica o perfil pessoal do Chrome. `YTMUSICRUSH_CHECK_LIVE=1` também confere o botão em um vídeo público na página real do YouTube, sem iniciar playback de mídia.
