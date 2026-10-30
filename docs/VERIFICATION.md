@@ -1,6 +1,14 @@
 # Verificação — YTMusicRush
 
-Windows x64, 28 de outubro de 2026.
+Windows x64, 30 de outubro de 2026.
+
+## Atualização 1.3.12 — extensão local acompanha o instalador
+
+Alarme consulta somente marcador/manifesto locais. Marcador é copiado por último; ID/chave pública e versão são validados. Pedido nativo pendente adia a recarga. Chromium verificou substituição real de arquivos em pasta isolada, alarme real, recarga do worker, reinjeção na mesma aba sem recarregar o YouTube, botão único e pedido entregue uma vez após atualizar. A primeira migração exige recarregar a extensão e as páginas do YouTube; futuras recargas funcionam com a extensão habilitada, Modo do desenvolvedor ligado e pasta fixa do aplicativo.
+
+198 testes .NET locais, incluindo ferramentas de áudio reais, e 12 Node aprovados. [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/41073764300): 197 .NET aprovados, um ensaio local explicitamente ignorado (aprovado localmente), 12 Node e os dois ensaios Chromium. Extensão empacotada aprovada nos dois ensaios; conector responde 1.3.12. Instalador conferido por integridade, extração e hashes dos 257 arquivos publicados; 11 arquivos do ZIP correspondentes e par 9.0.2 conferido por hash/execução. Nenhuma chave privada distribuída.
+
+[Release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.12), com três assets remotos conferidos e código `c321d56f115bdbeff60269a592286c1fc1390516`. [Registro](validation/extension-updates-1.3.12.json). Nenhum instalador executado; cinco arquivos comparados da instalação existente permaneceram iguais. Instalação manual pelo proprietário.
 
 ## Atualização 1.3.11 — abertura visível pela extensão
 
