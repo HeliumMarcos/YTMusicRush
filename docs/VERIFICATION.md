@@ -4,7 +4,9 @@ Windows x64, 28 de outubro de 2026.
 
 ## Atualização 1.3.11 — abertura visível pela extensão
 
-O conector inicia o aplicativo sem `--background` quando o canal não está disponível. Testes de janela conferem início normal visível/com ícone na barra e preservação do início explicitamente em segundo plano. Ensaios com canal isolado conferem espera da inicialização, vídeo avulso, vídeo com playlist e ação de mostrar, com entrega única e sem nova abertura ao reutilizar o canal. Instalador/release em preparação; instalação manual pelo proprietário.
+O conector inicia o aplicativo sem `--background` quando o canal não está disponível. Testes de janela em Avalonia headless conferem início normal visível/com ícone na barra e preservação do início explicitamente em segundo plano. Ensaios com canal isolado conferem espera da inicialização, vídeo avulso, vídeo com playlist e ação de mostrar, com entrega única e sem nova abertura ao reutilizar o canal.
+
+198 testes .NET locais, incluindo áudio com ferramentas reais, e oito Node aprovados. [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40995154163): 197 testes .NET e um ensaio de ferramentas locais explicitamente ignorado, aprovado localmente, oito Node e Chromium. Extensão empacotada aprovada em Chromium; conector responde 1.3.11. Instalador validado por integridade, extração e hashes dos 255 arquivos publicados; nove arquivos do ZIP correspondentes e par 9.0.2 extraído conferido por hash/execução. [Release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.11), com três assets remotos conferidos e código `ed8205e73cf83cee63ff6198abac0b960569a722`. [Registro](validation/extension-startup-1.3.11.json). Nenhum instalador executado; os cinco arquivos comparados da instalação existente mantiveram os hashes anteriores. Instalação manual pelo proprietário.
 
 ## Atualização 1.3.10 — progresso no aviso da tela principal
 

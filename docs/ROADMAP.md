@@ -1,6 +1,6 @@
 # Plano de melhorias — YTMusicRush
 
-Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
+Planejamento consolidado até a versão 1.3.11. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |
 |---|---|---|---|---|
@@ -15,11 +15,13 @@ Planejamento atualizado em 29 de outubro de 2026. Entregas por etapa, com testes
 
 Assinatura/certificado, eventual publicação na loja e etapa 8 adiados pelo proprietário para outra oportunidade. Correções do uso atual continuam independentes dessas expansões.
 
-## Abrir o aplicativo fechado pela extensão — versão 1.3.11 em preparação
+## Abrir o aplicativo fechado pela extensão — versão 1.3.11
 
 - O conector deixa de passar `--background` ao iniciar o aplicativo fechado. O clique na extensão abre a janela normal, com ícone na barra de tarefas, e aguarda o canal ficar pronto antes de entregar o link.
 - Com o aplicativo já em execução, o canal existente é reutilizado. Repetir o mesmo pedido não inicia outra instância nem duplica o processamento. A escolha de vídeo/playlist permanece preservada.
-- Regressões cobrem início normal visível, início explícito em segundo plano, espera do canal, envio de vídeo/vídeo com playlist/ação de mostrar e reuso da instância. Instalador e release em preparação; nenhuma instalação será executada neste computador. Expansões adiadas permanecem adiadas.
+- Regressões cobrem início normal visível, início explícito em segundo plano, espera do canal, envio de vídeo/vídeo com playlist/ação de mostrar e reuso da instância. 198 testes .NET locais, incluindo ferramentas de áudio reais em loopback, e oito Node aprovados. [CI aprovado](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/40995154163): 197 testes .NET e um ensaio de ferramentas locais explicitamente ignorado (aprovado localmente), oito Node e Chromium. Extensão empacotada aprovada em Chromium; conector responde 1.3.11. [Registro e escopo](validation/extension-startup-1.3.11.json).
+- Instalador validado por integridade, extração e hashes dos 255 arquivos publicados; nove arquivos do ZIP correspondentes e FFmpeg/ffprobe 9.0.2 extraídos conferidos por hash/execução. Nenhum instalador executado; os cinco arquivos comparados da instalação existente mantiveram os hashes anteriores.
+- Instalador local: `artifacts/release/YTMusicRush-1.3.11-win-x64-Setup.exe`; [release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.11), com ZIP e SHA-256. Três assets remotos conferidos. Código do pacote: `ed8205e73cf83cee63ff6198abac0b960569a722`; SHA-256 do instalador: `fa96c053ea62f4330457e8dca9f12fafd1bad8fe30b40d874189609410718c34`. Instalação manual pelo proprietário. Expansões adiadas permanecem adiadas.
 
 ## Progresso no aviso de atualização — versão 1.3.10
 
