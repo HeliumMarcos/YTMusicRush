@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">YTMusicRush</title>
+  <desc id="desc">Do YouTube para o seu PC. Cole o link, acompanhe a fila e ouça o áudio salvo.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#101722"/>
+      <stop offset=".55" stop-color="#111d2d"/>
+      <stop offset="1" stop-color="#123451"/>
+    </linearGradient>
+    <linearGradient id="icon" x2="1" y2="1">
+      <stop stop-color="#009ff7"/>
+      <stop offset="1" stop-color="#0068c5"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="390" rx="24" fill="url(#background)"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#f2f7ff">
+    <rect x="60" y="54" width="40" height="40" rx="10" fill="url(#icon)"/>
+    <g transform="translate(62 57) scale(.65)" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 38V22l20-4v13M23 25l20-4"/>
+      <ellipse cx="18.5" cy="39" rx="4.5" ry="4"/>
+      <path d="M38 34v14m-6-6 6 6 6-6"/>
+    </g>
+    <text x="115" y="82" font-size="24" font-weight="700">YTMusic<tspan fill="#79d0ff">Rush</tspan></text>
+    <text x="60" y="162" font-size="53" font-weight="750">Do YouTube</text>
+    <text x="60" y="222" font-size="53" font-weight="750" fill="#79d0ff">para o seu PC.</text>
+    <text x="62" y="271" font-size="22" fill="#bfd0e4">Baixe músicas e playlists em áudio no Windows.</text>
+    <text x="62" y="329" font-size="17" font-weight="600" fill="#d7e7f8">Cole o link · Acompanhe a fila · Ouça o áudio salvo</text>
+
+    <rect x="674" y="65" width="466" height="260" rx="19" fill="#151f2e" stroke="#3e5d7a"/>
+    <circle cx="700" cy="95" r="5" fill="#79d0ff"/>
+    <text x="717" y="102" font-size="20" font-weight="700">Fila de downloads</text>
+    <path d="M674 123h466" stroke="#354b63"/>
+    <rect x="698" y="146" width="38" height="38" rx="9" fill="#21405b"/>
+    <path d="M717 154v18m-6-6 6 6 6-6m-14 10h16" fill="none" stroke="#79d0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="750" y="164" font-size="19" font-weight="650">Faixa em download</text>
+    <text x="750" y="188" font-size="15" fill="#bfd0e4">MP3 VBR</text>
+    <rect x="699" y="207" width="416" height="7" rx="3.5" fill="#384b63"/>
+    <rect x="699" y="207" width="266" height="7" rx="3.5" fill="#48baff"/>
+    <text x="1115" y="239" text-anchor="end" font-size="16" fill="#79d0ff">64%</text>
+    <path d="M698 254h417" stroke="#354b63"/>
+    <text x="699" y="290" font-size="17">Faixa anterior</text>
+    <text x="1115" y="290" text-anchor="end" font-size="16" fill="#82e3be">✓ Concluído</text>
+  </g>
+</svg>
