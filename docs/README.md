@@ -10,8 +10,10 @@
 | Conferir testes e acessibilidade | [Verificação](VERIFICATION.md) e [acessibilidade](ACCESSIBILITY.md) |
 | Acompanhar versões e melhorias | [Notas de versão](RELEASE-NOTES.md) e [roadmap](ROADMAP.md) |
 | Consultar as licenças de terceiros | [Licenças e fontes](../licenses/THIRD-PARTY.md) |
-| Compilar e contribuir | [Contribuição](../CONTRIBUTING.md) e [compilação](../README.md#compilar-e-testar) |
+| Compilar e contribuir | [Contribuição](CONTRIBUTING.md) e [compilação](../README.md#compilar-e-testar) |
 
+
+- [Ferramentas incluídas no instalador](BUNDLED-TOOLS.md)
 
 ## Identidade visual
 

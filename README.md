@@ -36,7 +36,7 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
 - [Guia de uso](docs/USER-GUIDE.md) e [extensão do Chrome](docs/CHROME-EXTENSION.md)
 - [Atualizações do app e das ferramentas](docs/UPDATES.md) e [atualizações da extensão](docs/EXTENSION-UPDATES.md)
 - [Índice da documentação](docs/README.md), [arquitetura](docs/ARCHITECTURE.md) e [roadmap](docs/ROADMAP.md)
-- [Contribuição](CONTRIBUTING.md), [código de conduta](CODE_OF_CONDUCT.md) e [segurança](SECURITY.md)
+- [Contribuição](docs/CONTRIBUTING.md), [código de conduta](docs/CODE_OF_CONDUCT.md) e [segurança](docs/SECURITY.md)
 
 
 ## Compilar e testar
