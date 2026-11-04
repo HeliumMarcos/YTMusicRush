@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const { chromium } = createRequire(new URL('../extensions/package.json', import.meta.url))('playwright');
+const { chromium } = createRequire(new URL('../../extensions/package.json', import.meta.url))('playwright');
 const svg = await readFile(path.join(root, 'assets/icon.svg'), 'utf8');
 const browser = await chromium.launch({ channel: "chromium" });
 try {
@@ -15,7 +15,7 @@ try {
     return page.screenshot({ omitBackground: true });
   };
   await writeFile(path.join(root, 'assets/icon.png'), await render(512));
-  await writeFile(path.join(root, 'extensions/chrome/icon.png'), await render(128));
+  await writeFile(fileURLToPath(new URL('../../extensions/chrome/icon.png', import.meta.url)), await render(128));
   const entries = [];
   for (const size of [256, 128, 64, 48, 32, 16]) entries.push({ size, data: await render(size) });
   const header = Buffer.alloc(6 + entries.length * 16); header.writeUInt16LE(1, 2); header.writeUInt16LE(entries.length, 4);

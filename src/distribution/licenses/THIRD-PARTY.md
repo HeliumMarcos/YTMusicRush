@@ -13,6 +13,6 @@ O instalador distribui programas separados, cada um com sua licença. O código 
 | Node 24.18.0 | [código-fonte](https://github.com/nodejs/node/tree/v24.18.0), MIT e dependências descritas no arquivo de licença |
 | NSIS (instalador) | [NSIS](https://nsis.sourceforge.io/), licença zlib/libpng e componentes descritos em sua distribuição |
 
-Checksums e URLs de obtenção estão em `tools/manifest.json`. As licenças textuais das ferramentas estão nesta pasta e acompanham o pacote. Binários de áudio são executados como processos externos; não são vinculados ao executável C#.
+Checksums e URLs de obtenção estão em `src/distribution/tools/manifest.json`. As licenças textuais das ferramentas estão nesta pasta e acompanham o pacote. Binários de áudio são executados como processos externos; não são vinculados ao executável C#.
 
 `FFMPEG-BUILD-README.txt` preserva a identificação, configuração e referências do pacote Gyan 9.0.2 incluído nesta distribuição.

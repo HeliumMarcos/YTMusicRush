@@ -14,9 +14,9 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
       - shell: pwsh
-        run: ./scripts/restore-tools.ps1
+        run: ./src/distribution/scripts/restore-tools.ps1
       - shell: pwsh
-        run: ./scripts/build.ps1 -Installer
+        run: ./src/distribution/scripts/build.ps1 -Installer
       - uses: actions/upload-artifact@v7
         with:
           name: YTMusicRush-Windows-Installer

@@ -24,13 +24,13 @@ Em **Ferramentas e diagnóstico**, confira as versões instaladas e consulte as 
 
 Pause os downloads antes de atualizar/restaurar ferramentas. O app verifica o SHA-256 antes de extrair apenas os dois executáveis necessários. Guarda o conjunto anterior, restaura ambos se a troca falhar e recupera transações interrompidas ao abrir novamente. **Restaurar conjunto** desfaz a última troca verificada. Uma cópia anterior alterada é rejeitada antes de ser executada.
 
-O instalador inclui as versões fixadas em `tools/manifest.json`; uma reinstalação completa pode repor essas versões. Consulte novamente as ferramentas após reinstalar. Arquivos de áudio existentes não são recodificados.
+O instalador inclui as versões fixadas em `src/distribution/tools/manifest.json`; uma reinstalação completa pode repor essas versões. Consulte novamente as ferramentas após reinstalar. Arquivos de áudio existentes não são recodificados.
 
 A distribuição 1.3.8 inclui FFmpeg e ffprobe 9.0.2 do mesmo pacote Gyan. O cache de preparação do instalador segue a versão fixada no manifesto, com SHA-256 do ZIP e de cada executável verificados.
 
 ## Distribuição e versão
 
-`Directory.Build.props` define a versão do aplicativo. O build aplica essa mesma versão ao rodapé, host nativo, instalador, ZIP e manifesto/página de ativação da extensão distribuída. O manifesto no código-fonte serve de base para desenvolvimento; a cópia empacotada recebe a versão da entrega.
+`src/Directory.Build.props` define a versão do aplicativo. O build aplica essa mesma versão ao rodapé, host nativo, instalador, ZIP e manifesto/página de ativação da extensão distribuída. O manifesto no código-fonte serve de base para desenvolvimento; a cópia empacotada recebe a versão da entrega.
 
 As releases incluem instalador Windows x64, ZIP da extensão e `SHA256SUMS.txt`. Para ativar/atualizar a extensão, siga [o guia do Chrome](CHROME-EXTENSION.md). Não há instalação silenciosa da extensão no navegador.
 

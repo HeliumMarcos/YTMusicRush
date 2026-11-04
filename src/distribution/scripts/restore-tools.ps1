@@ -1,7 +1,7 @@
 param([switch]$BuildCompiler)
 $ErrorActionPreference = 'Stop'
-$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$manifest = Get-Content -LiteralPath (Join-Path $projectRoot 'tools\manifest.json') -Raw | ConvertFrom-Json
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
+$manifest = Get-Content -LiteralPath (Join-Path $projectRoot 'src/distribution/tools/manifest.json') -Raw | ConvertFrom-Json
 $toolsPath = Join-Path $projectRoot 'bin'
 $cachePath = Join-Path $projectRoot 'work\tools'
 New-Item -ItemType Directory -Path $toolsPath,$cachePath -Force | Out-Null

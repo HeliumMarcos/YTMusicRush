@@ -10,6 +10,7 @@
     <Product>YTMusicRush</Product>
     <Copyright>Copyright © 2026 HeliumMarcos</Copyright>
     <Deterministic>true</Deterministic>
+    <RestoreConfigFile Condition="$(RestoreConfigFile) == ''">$(MSBuildThisFileDirectory)NuGet.config</RestoreConfigFile>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
   </PropertyGroup>

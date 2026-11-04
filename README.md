@@ -44,16 +44,16 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
 Requer Windows x64, PowerShell 7 e .NET SDK 10.0.403 (ou feature band compatível, conforme `global.json`).
 
 ```powershell
-dotnet restore YTMusicRush.slnx --locked-mode
+dotnet restore YTMusicRush.slnx --locked-mode --configfile src/NuGet.config
 dotnet test YTMusicRush.slnx -c Release
-./scripts/restore-tools.ps1
+./src/distribution/scripts/restore-tools.ps1
 dotnet run --project src/YTMusicRush.App
 ```
 
 Para gerar uma distribuição com runtime e ferramentas incluídas:
 
 ```powershell
-./scripts/build.ps1 -Installer
+./src/distribution/scripts/build.ps1 -Installer
 ```
 
 Saídas: `artifacts/publish/win-x64/YTMusicRush.exe`, instalador em `artifacts/release/` e `SHA256SUMS.txt`. O compilador NSIS é extraído localmente em `work/tools/` quando necessário; não é instalado no sistema. O script valida checksums antes de usar ferramentas baixadas.
@@ -68,4 +68,4 @@ Os workflows do GitHub verificam a solução e permitem gerar o instalador como 
 
 ## Licença
 
-O código do YTMusicRush usa a [licença MIT](LICENSE). As ferramentas e bibliotecas distribuídas mantêm suas [licenças próprias](licenses/THIRD-PARTY.md). Baixe conteúdos que você tenha autorização para salvar.
+O código do YTMusicRush usa a [licença MIT](LICENSE). As ferramentas e bibliotecas distribuídas mantêm suas [licenças próprias](src/distribution/licenses/THIRD-PARTY.md). Baixe conteúdos que você tenha autorização para salvar.

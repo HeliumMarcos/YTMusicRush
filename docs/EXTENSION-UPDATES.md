@@ -23,6 +23,6 @@ No Chrome comum do Windows, a primeira ativação de uma extensão local exige a
 
 ## Verificação
 
-O ensaio `extensions/tests/local-update-browser.mjs` usa Chromium e perfil descartável. Substitui arquivos em uma pasta de teste, dispara um alarme real, verifica adiamento durante pedido pendente e recarga após confirmação do pacote. Confere a aba já aberta, a ausência de botões duplicados e a entrega única do pedido seguinte. Nenhum instalador é executado, nem o perfil pessoal é modificado.
+O ensaio `src/extensions/tests/local-update-browser.mjs` usa Chromium e perfil descartável. Substitui arquivos em uma pasta de teste, dispara um alarme real, verifica adiamento durante pedido pendente e recarga após confirmação do pacote. Confere a aba já aberta, a ausência de botões duplicados e a entrega única do pedido seguinte. Nenhum instalador é executado, nem o perfil pessoal é modificado.
 
 Referências oficiais: [distribuição externa no Chrome](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions), [runtime.reload e getURL](https://developer.chrome.com/docs/extensions/reference/api/runtime), [alarmes](https://developer.chrome.com/docs/extensions/reference/api/alarms), [content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts) e [motivo de bloqueio de extensão local sem Modo do desenvolvedor](https://chromium.googlesource.com/chromium/src/+/main/extensions/browser/disable_reason.h).

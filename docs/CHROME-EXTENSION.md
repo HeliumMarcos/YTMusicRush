@@ -36,11 +36,11 @@ Referências: [Native Messaging](https://developer.chrome.com/docs/extensions/de
 ## Testar
 
 ```powershell
-node --test extensions/tests/messages.test.mjs extensions/tests/diagnostics.test.mjs extensions/tests/local-updates.test.mjs
-npm ci --prefix extensions
-./extensions/node_modules/.bin/playwright install chromium --no-shell
-node extensions/tests/browser-check.mjs
-node extensions/tests/local-update-browser.mjs
+node --test src/extensions/tests/messages.test.mjs src/extensions/tests/diagnostics.test.mjs src/extensions/tests/local-updates.test.mjs
+npm ci --prefix src/extensions
+./src/extensions/node_modules/.bin/playwright install chromium --no-shell
+node src/extensions/tests/browser-check.mjs
+node src/extensions/tests/local-update-browser.mjs
 ```
 
 O teste de navegador usa um perfil isolado do Chromium e uma página de teste com a estrutura do YouTube. Confere o botão, bloqueio de clique sintético, navegação interna, reinserção do player e remoção em páginas sem vídeo. Não modifica o perfil pessoal do Chrome. `YTMUSICRUSH_CHECK_LIVE=1` também confere o botão em um vídeo público na página real do YouTube, sem iniciar playback de mídia.

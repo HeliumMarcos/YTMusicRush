@@ -7,4 +7,4 @@
 *.yml text eol=lf
 *.json text eol=lf
 # Third-party license notices are preserved verbatim from their distributions.
-licenses/*.txt -whitespace
+src/distribution/licenses/*.txt -whitespace
