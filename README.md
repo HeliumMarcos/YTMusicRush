@@ -7,7 +7,12 @@
   <p><a href="https://github.com/HeliumMarcos/YTMusicRush/releases"><strong>Baixar instalador</strong></a> · <a href="#primeiros-passos">Primeiros passos</a> · <a href="#documentação">Documentação</a></p>
 </div>
 
+<details>
+<summary>Ver a interface do aplicativo</summary>
+
 ![Janela do YTMusicRush com campo de link e fila de downloads](docs/screenshots/compacto-escuro.png)
+
+</details>
 
 ## Primeiros passos
 
