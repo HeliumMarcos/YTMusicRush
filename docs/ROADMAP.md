@@ -188,3 +188,10 @@ Referências da análise: [4K Video Downloader](https://www.4kdownload.com/produ
 - Instalador validado por integridade, extração e hashes dos 257 arquivos publicados; 11 arquivos do ZIP correspondentes, sem chave privada. Par FFmpeg/ffprobe 9.0.2 conferido por hash/execução. Nenhum instalador executado; os cinco arquivos comparados da instalação existente permaneceram iguais.
 - Instalador local: `artifacts/release/YTMusicRush-1.3.12-win-x64-Setup.exe`; [release privada publicada](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.12), com ZIP e SHA-256. Três assets remotos conferidos. Código do pacote: `c321d56f115bdbeff60269a592286c1fc1390516`; SHA-256 do instalador: `0dceff55687c00d4b8a6bc58d8377189cca73f31e5bc1708cc2fee686a59ee8a`.
 - Primeira ativação e primeira migração continuam manuais; manter Modo do desenvolvedor ligado e a pasta fixa do app. Certificado/loja e etapa 8 permanecem adiados. Instalação manual pelo proprietário.
+
+## Organização do repositório — novembro de 2026
+
+- Raiz reduzida a 10 entradas. Código, testes e extensão ficam em src/; recursos de empacotamento, ferramentas e licenças de terceiros ficam em src/distribution/.
+- Documentos de contribuição, conduta e segurança ficam em docs/. README mantém o banner e a captura recolhível.
+- Caminhos de solução, projetos, scripts e workflows atualizados. Validação no GitHub com Node.js 24, build, testes .NET, testes da extensão e geração do instalador.
+- Esta entrega organiza os arquivos do repositório. O plano de limpeza de código e medições permanece pausado.
