@@ -2,16 +2,16 @@ param([string]$Configuration = 'Release', [string]$Runtime = 'win-x64', [switch]
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 if (-not $Dotnet) { $localSdk = Join-Path $projectRoot 'work\tools\dotnet\dotnet.exe'; $Dotnet = if (Test-Path -LiteralPath $localSdk) { $localSdk } else { 'dotnet' } }
-$appVersion = ([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'src/Directory.Build.props') -Raw)).Project.PropertyGroup.Version
+$appVersion = ([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'app/Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 Push-Location $projectRoot
 try {
-    if (-not $SkipTests) { & $Dotnet test YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
+    if (-not $SkipTests) { & $Dotnet test app/YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
     if (-not $SkipTests) {
         $nodePath = Join-Path $projectRoot 'bin\node.exe'; if (-not (Test-Path -LiteralPath $nodePath)) { $nodePath = 'node' }
-        & $nodePath --test src/extensions/tests/messages.test.mjs src/extensions/tests/diagnostics.test.mjs src/extensions/tests/local-updates.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
+        & $nodePath --test app/extensions/tests/messages.test.mjs app/extensions/tests/diagnostics.test.mjs app/extensions/tests/local-updates.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
     }
     $publishPath = Join-Path $projectRoot ('artifacts\publish\' + $Runtime)
-    & $Dotnet publish src/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
+    & $Dotnet publish app/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do aplicativo.' }
     if ($Runtime -eq 'win-x64') {
         & (Join-Path $PSScriptRoot 'restore-tools.ps1') -BuildCompiler:$Installer
@@ -20,13 +20,13 @@ try {
         foreach ($name in @('yt-dlp.exe','ffmpeg.exe','ffprobe.exe','node.exe')) { Copy-Item -LiteralPath (Join-Path $projectRoot ('bin\' + $name)) -Destination (Join-Path $destinationTools $name) -Force }
     }
     $licensePath = Join-Path $publishPath 'licenses'; New-Item -ItemType Directory -Path $licensePath -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'LICENSE') -Destination (Join-Path $licensePath 'YTMusicRush-LICENSE.txt') -Force
-    Copy-Item -Path (Join-Path $projectRoot 'src/distribution/licenses/*') -Destination $licensePath -Force
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'src/distribution/tools/manifest.json') -Destination (Join-Path $licensePath 'tools-manifest.json') -Force
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'app/LICENSE') -Destination (Join-Path $licensePath 'YTMusicRush-LICENSE.txt') -Force
+    Copy-Item -Path (Join-Path $projectRoot 'app/distribution/licenses/*') -Destination $licensePath -Force
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'app/distribution/tools/manifest.json') -Destination (Join-Path $licensePath 'tools-manifest.json') -Force
     $extensionPath = Join-Path $publishPath 'ChromeExtension'
     New-Item -ItemType Directory -Path $extensionPath -Force | Out-Null
-    Copy-Item -Path (Join-Path $projectRoot 'src/extensions/chrome/*') -Exclude '*.pem','*.key','*.crx' -Destination $extensionPath -Force
-    Copy-Item -LiteralPath (Join-Path $projectRoot 'src/extensions/com.ytmusicrush.bridge.json') -Destination $publishPath -Force
+    Copy-Item -Path (Join-Path $projectRoot 'app/extensions/chrome/*') -Exclude '*.pem','*.key','*.crx' -Destination $extensionPath -Force
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'app/extensions/com.ytmusicrush.bridge.json') -Destination $publishPath -Force
     $extensionManifestPath = Join-Path $extensionPath 'manifest.json'
     $extensionManifest = Get-Content -LiteralPath $extensionManifestPath -Raw | ConvertFrom-Json
     $sourceExtensionVersion = $extensionManifest.version
@@ -45,7 +45,7 @@ try {
         if ($Runtime -ne 'win-x64') { throw 'O instalador desta entrega é Windows x64.' }
         $compiler = Join-Path $projectRoot 'work\tools\nsis\makensis.exe'
         New-Item -ItemType Directory -Path (Join-Path $projectRoot 'artifacts\release') -Force | Out-Null
-        & $compiler /V2 /INPUTCHARSET UTF8 ('/DAPP_VERSION=' + $appVersion) ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'src/distribution/installer/YTMusicRush.nsi')
+        & $compiler /V2 /INPUTCHARSET UTF8 ('/DAPP_VERSION=' + $appVersion) ('/DPUBLISH_DIR=' + $publishPath) ('/DPROJECT_DIR=' + $projectRoot) (Join-Path $projectRoot 'app/distribution/installer/YTMusicRush.nsi')
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }
         $releasePath = Join-Path $projectRoot 'artifacts\release'
         $installerFile = Join-Path $releasePath "YTMusicRush-$appVersion-win-x64-Setup.exe"

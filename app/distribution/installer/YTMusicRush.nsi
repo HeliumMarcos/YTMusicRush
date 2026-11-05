@@ -19,15 +19,15 @@ VIAddVersionKey /LANG=1046 "ProductName" "YTMusicRush"
 VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do YTMusicRush"
 VIAddVersionKey /LANG=1046 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1046 "LegalCopyright" "Copyright © 2026 HeliumMarcos"
-!define MUI_ICON "${PROJECT_DIR}\src\distribution\assets\icon.ico"
-!define MUI_UNICON "${PROJECT_DIR}\src\distribution\assets\icon.ico"
+!define MUI_ICON "${PROJECT_DIR}\app\distribution\assets\icon.ico"
+!define MUI_UNICON "${PROJECT_DIR}\app\distribution\assets\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao YTMusicRush"
 !define MUI_WELCOMEPAGE_TEXT "Suas músicas favoritas, sempre com você.$\r$\n$\r$\nEste instalador inclui o aplicativo, o runtime .NET e todas as ferramentas de áudio. Você não precisa instalar dependências separadamente.$\r$\n$\r$\nSua coleção e suas preferências são preservadas ao atualizar."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\YTMusicRush.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir YTMusicRush"
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "${PROJECT_DIR}\LICENSE"
+!insertmacro MUI_PAGE_LICENSE "${PROJECT_DIR}\app\LICENSE"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH

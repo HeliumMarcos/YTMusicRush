@@ -11,23 +11,25 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
+      - run: Copy-Item app/global.json global.json
+        shell: pwsh
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.403'
           cache: true
           cache-dependency-path: '**/packages.lock.json'
-      - run: dotnet restore YTMusicRush.slnx --locked-mode --configfile src/NuGet.config
+      - run: dotnet restore app/YTMusicRush.slnx --locked-mode --configfile app/NuGet.config
       - uses: actions/setup-node@v7
         with:
           node-version: '24.18.0'
           package-manager-cache: false
-      - run: node --test src/extensions/tests/messages.test.mjs src/extensions/tests/diagnostics.test.mjs src/extensions/tests/local-updates.test.mjs
-      - run: npm ci --prefix src/extensions --ignore-scripts
+      - run: node --test app/extensions/tests/messages.test.mjs app/extensions/tests/diagnostics.test.mjs app/extensions/tests/local-updates.test.mjs
+      - run: npm ci --prefix app/extensions --ignore-scripts
       - run: npx playwright install chromium --no-shell
-        working-directory: src/extensions
-      - run: node src/extensions/tests/browser-check.mjs
-      - run: node src/extensions/tests/local-update-browser.mjs
-      - run: dotnet test YTMusicRush.slnx -c Release --no-restore --logger "trx;LogFileName=tests.trx"
+        working-directory: app/extensions
+      - run: node app/extensions/tests/browser-check.mjs
+      - run: node app/extensions/tests/local-update-browser.mjs
+      - run: dotnet test app/YTMusicRush.slnx -c Release --no-restore --logger "trx;LogFileName=tests.trx"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

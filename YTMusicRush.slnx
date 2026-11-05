@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/YTMusicRush.Core/YTMusicRush.Core.csproj" />
-    <Project Path="src/YTMusicRush.App/YTMusicRush.App.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="src/tests/YTMusicRush.Tests/YTMusicRush.Tests.csproj" />
-  </Folder>
-</Solution>

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { downloadUrl } from "../chrome/youtube.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const extension = process.env.YTMUSICRUSH_EXTENSION_DIR ?? path.join(root, "src/extensions/chrome");
+const extension = process.env.YTMUSICRUSH_EXTENSION_DIR ?? path.join(root, "app/extensions/chrome");
 const output = process.env.YTMUSICRUSH_BROWSER_OUTPUT ?? path.join(root, "work/chrome-check");
 await mkdir(output, { recursive: true });
 const context = await chromium.launchPersistentContext("", {

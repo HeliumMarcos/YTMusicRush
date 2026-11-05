@@ -17,8 +17,8 @@ C# é a linguagem e .NET é a plataforma. Não são duas implementações concor
 - `YTMusicRush.Core`: modelos, normalização de URLs, configurações, importação do histórico e fila com duas vagas.
 - `YTMusicRush.App`: interface Avalonia, view model, seleção de pasta, clipboard, drag and drop, temas, acessibilidade e notificações.
 - `YTMusicRush.Tests`: testes de contratos, fila, persistência, migração e UI sem janela real.
-- `src/distribution/tools/manifest.json`: versões e checksums das ferramentas distribuídas.
-- `src/distribution/installer/YTMusicRush.nsi`: instalador e desinstalador Windows por usuário.
+- `app/distribution/tools/manifest.json`: versões e checksums das ferramentas distribuídas.
+- `app/distribution/installer/YTMusicRush.nsi`: instalador e desinstalador Windows por usuário.
 
 FFmpeg e suas bibliotecas nativas continuam responsáveis pela conversão. Skia faz a renderização da interface. Não há módulo C++ próprio, nem navegador embutido. yt-dlp e Node permanecem processos externos porque atendem à extração atual do YouTube; reescrevê-la em C# aumentaria a manutenção sem trazer uma vantagem ao fluxo.
 

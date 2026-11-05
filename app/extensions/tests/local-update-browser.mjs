@@ -9,7 +9,7 @@ const output = process.env.YTMUSICRUSH_UPDATE_BROWSER_OUTPUT ?? path.join(root, 
 await mkdir(output, { recursive: true });
 const run = await mkdtemp(path.join(output, 'case-'));
 const extension = path.join(run, 'extension');
-await cp(process.env.YTMUSICRUSH_EXTENSION_DIR ?? path.join(root, 'src/extensions/chrome'), extension, { recursive: true });
+await cp(process.env.YTMUSICRUSH_EXTENSION_DIR ?? path.join(root, 'app/extensions/chrome'), extension, { recursive: true });
 const manifest = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8'));
 const id = 'fdjdjedbnfebocdbjfkpildhcmcobmjc';
 const writeManifest = async version => { manifest.version = version; await writeFile(path.join(extension, 'manifest.json'), JSON.stringify(manifest)); };

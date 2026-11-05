@@ -52,4 +52,4 @@ Tarefas pendentes e falhas são preservadas independentemente do histórico de c
 
 Preferências e histórico ficam em `%APPDATA%/YTMusicRush/`. MP3s ficam no destino escolhido. Desinstalar o programa preserva ambos. O app não lê cookies nem acessa contas de navegador. Salve conteúdos que você tenha autorização para baixar.
 
-O código do projeto usa licença MIT. Ferramentas e bibliotecas mantêm suas próprias licenças, incluídas em `licenses/` na distribuição. Veja [licenças e fontes](../src/distribution/licenses/THIRD-PARTY.md). Windows x64 é a distribuição validada; os demais sistemas dependem de builds e ferramentas específicos.
+O código do projeto usa licença MIT. Ferramentas e bibliotecas mantêm suas próprias licenças, incluídas em `licenses/` na distribuição. Veja [licenças e fontes](../app/distribution/licenses/THIRD-PARTY.md). Windows x64 é a distribuição validada; os demais sistemas dependem de builds e ferramentas específicos.

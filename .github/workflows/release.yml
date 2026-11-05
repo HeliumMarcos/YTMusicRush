@@ -8,15 +8,17 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
+      - run: Copy-Item app/global.json global.json
+        shell: pwsh
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.403'
           cache: true
           cache-dependency-path: '**/packages.lock.json'
       - shell: pwsh
-        run: ./src/distribution/scripts/restore-tools.ps1
+        run: ./app/distribution/scripts/restore-tools.ps1
       - shell: pwsh
-        run: ./src/distribution/scripts/build.ps1 -Installer
+        run: ./app/distribution/scripts/build.ps1 -Installer
       - uses: actions/upload-artifact@v7
         with:
           name: YTMusicRush-Windows-Installer
