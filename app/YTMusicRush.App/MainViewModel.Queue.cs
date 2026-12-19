@@ -106,6 +106,7 @@ public sealed partial class MainViewModel
         ShowToast(message);
     }
     private bool MatchesFilter(DownloadJob j) => Filter switch { "all" => true, "active" => j.IsActive, "queued" => j.Status == JobStatus.Queued, "downloading" => j.IsBusy, "paused" => j.CanResume, "error" => j.Status == JobStatus.Error, "completed" => j.IsCompleted, "cancelled" => j.Status == JobStatus.Cancelled, _ => true };
+    private static int QueueDisplayGroup(DownloadJob job) => job.IsBusy ? 0 : job.IsQueued ? 1 : job.IsCompleted ? 3 : 2;
     private void RefreshQueueCounts()
     {
         foreach (var option in FilterOptions) { var count = Jobs.Count(j => option.Key switch { "all" => true, "active" => j.IsActive, "queued" => j.Status == JobStatus.Queued, "downloading" => j.IsBusy, "paused" => j.CanResume, "error" => j.Status == JobStatus.Error, "completed" => j.IsCompleted, _ => j.Status == JobStatus.Cancelled }); var label = option.Key switch { "all" => "Todos", "active" => "Em andamento", "queued" => "Aguardando", "downloading" => "Baixando / convertendo", "paused" => "Pausados", "error" => "Falhas", "completed" => "Concluídos", _ => "Cancelados" }; option.Label = $"{label} ({count})"; }
@@ -116,7 +117,14 @@ public sealed partial class MainViewModel
     {
         var search = Search.Trim(); var compare = CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
         var matching = Jobs.Where(j => MatchesFilter(j) && (search.Length == 0 || compare.IndexOf(j.Title, search, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0 || compare.IndexOf(j.Channel, search, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0));
-        var desired = (SelectedSort.Key switch { "newest" => matching.OrderByDescending(j => j.CreatedAt), "oldest" => matching.OrderBy(j => j.CreatedAt), "title" => matching.OrderBy(j => j.Title, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)), _ => matching }).ToList();
+        var grouped = matching.OrderBy(QueueDisplayGroup);
+        var desired = (SelectedSort.Key switch
+        {
+            "newest" => grouped.ThenByDescending(j => j.CreatedAt),
+            "oldest" => grouped.ThenBy(j => j.CreatedAt),
+            "title" => grouped.ThenBy(j => j.Title, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)),
+            _ => grouped
+        }).ToList();
         var desiredIds = desired.Select(j => j.Id).ToHashSet();
         for (var i = VisibleJobs.Count - 1; i >= 0; i--) if (!desiredIds.Contains(VisibleJobs[i].Id)) VisibleJobs.RemoveAt(i);
         var visibleIds = VisibleJobs.Select(j => j.Id).ToHashSet();

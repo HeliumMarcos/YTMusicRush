@@ -1,6 +1,6 @@
 # Plano de melhorias — YTMusicRush
 
-Planejamento consolidado até a versão 1.3.13. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
+Planejamento consolidado até a versão 1.3.14. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |
 |---|---|---|---|---|
@@ -205,3 +205,9 @@ A organização da raiz foi ajustada para sete entradas, com solução, SDK e li
 - Etapa 7: conector de console dedicado e reparo do registro por usuário. O app consulta releases públicas anonimamente, baixa pelo endereço público e mantém a verificação de integridade.
 - Ferramentas atualizadas para yt-dlp 2026.12.12, FFmpeg/ffprobe 9.1, Node.js 26.15.1 LTS, .NET 10.0.16 e NSIS 3.13. [Instalador e extensão da release](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.13).
 - A primeira ativação do Chrome em um computador continua manual. Assinatura, publicação na loja e etapa 8 seguem adiadas.
+
+## Contraste e prioridade visual da fila — versão 1.3.14
+
+- Etapas 3 e 4: ações com rótulos, ícones e bordas nos temas claro e escuro. Os botões no item e o menu de três pontos ficam na mesma linha.
+- Os itens em andamento ficam no topo. Em seguida vêm os trabalhos na fila, os demais estados e os concluídos. A opção de ordenação vale dentro de cada grupo.
+- O controle Acesso opcional ao GitHub acompanha o tema do aplicativo nas configurações de atualização.

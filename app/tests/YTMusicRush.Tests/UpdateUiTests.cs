@@ -115,7 +115,14 @@ public sealed class UpdateUiTests
         Assert.True(window.FindControl<Border>("DropCard")!.Bounds.Height <= (width < 800 ? 270 : 192));
         vm.OpenSettings(); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); window.FindControl<StackPanel>("AppUpdatesSection")!.BringIntoView(); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Assert.True(window.FindControl<Border>("SettingsPanel")!.Bounds.Width <= width); Assert.Equal('●', window.FindControl<TextBox>("GitHubAccessBox")!.PasswordChar);
+        var expander = window.FindControl<Expander>("GitHubAccessExpander")!;
+        var header = expander.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ToggleButtonBackground");
+        Assert.True(window.TryFindResource("ActionSurface", window.ActualThemeVariant, out var background));
+        Assert.Equal(Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(background).Color, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(header.Background).Color);
+        var content = expander.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ExpanderContent");
+        Assert.False(expander.IsExpanded); Assert.False(content.IsVisible);
         if (Environment.GetEnvironmentVariable("YTMUSICRUSH_VISUAL_DIR") is { } directory) { Directory.CreateDirectory(directory); using var image = window.CaptureRenderedFrame(); image!.Save(Path.Combine(directory, $"updates-{width}-{(light ? "light" : "dark")}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
+        expander.IsExpanded = true; Render(); Assert.True(content.IsVisible);
         vm.UseGitHubCli = false; vm.AutoCheckUpdates = false; await vm.SaveSettingsAsync(); Assert.False(vm.Settings.UseGitHubCli); Assert.False(vm.Settings.CheckAppUpdates); window.Close();
     }
 }

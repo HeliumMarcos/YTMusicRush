@@ -212,8 +212,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (_queue is null || fromId == targetId) return;
         if (!CanReorder) { ShowToast("Escolha Ordem da fila para reorganizar as músicas."); return; }
-        var ids = _queue.Snapshot.Select(job => job.Id).ToList(); var from = ids.IndexOf(fromId); var to = ids.IndexOf(targetId);
-        if (from < 0 || to < 0) return; ids.RemoveAt(from); ids.Insert(to, fromId);
+        var snapshot = _queue.Snapshot;
+        var ids = snapshot.Select(job => job.Id).ToList(); var from = ids.IndexOf(fromId); var to = ids.IndexOf(targetId);
+        if (from < 0 || to < 0 || QueueDisplayGroup(snapshot[from]) != QueueDisplayGroup(snapshot[to])) return;
+        ids.RemoveAt(from); ids.Insert(to, fromId);
         try { _queue.Reorder(ids); } catch (ArgumentException ex) { ShowToast(ex.Message, true); }
     }
     public void Move(DownloadJob job, int offset)

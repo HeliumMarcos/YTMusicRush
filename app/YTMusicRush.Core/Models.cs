@@ -58,14 +58,14 @@ public sealed class DownloadJob : ObservableObject
     public string Id { get; set; } = Guid.NewGuid().ToString("D");
     public string Url { get; set; } = "";
     private string _title = "Encontrando sua música…";
-    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(SelectionAccessibleName)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
+    public string Title { get => _title; set { if (Set(ref _title, value)) { Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(RemoveAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(SelectionAccessibleName)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private string _channel = "YouTube";
     public string Channel { get => _channel; set => Set(ref _channel, value); }
     private string? _thumbnail;
     public string? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
     public double Duration { get; set; }
     private JobStatus _status;
-    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(TransferText)); Raise(nameof(IsProgressIndeterminate)); Raise(nameof(ProgressText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
+    public JobStatus Status { get => _status; set { if (Set(ref _status, value)) { Raise(nameof(StatusText)); Raise(nameof(StatusIcon)); Raise(nameof(IsQueued)); Raise(nameof(TransferText)); Raise(nameof(IsProgressIndeterminate)); Raise(nameof(ProgressText)); Raise(nameof(IsActive)); Raise(nameof(IsBusy)); Raise(nameof(CanPause)); Raise(nameof(CanResume)); Raise(nameof(CanRetry)); Raise(nameof(IsCompleted)); Raise(nameof(HasError)); Raise(nameof(ActionLabel)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(StatusAccessibleName)); } } }
     private double _progress;
     public double Progress { get => _progress; set { if (Set(ref _progress, value)) Raise(nameof(ProgressText)); } }
     private double _speed;
@@ -97,6 +97,7 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string RecoveryLabel => FailureKind is DownloadFailureKind.DiskFull or DownloadFailureKind.AccessDenied ? "Ver pasta" : FailureKind is DownloadFailureKind.MissingTool or DownloadFailureKind.Forbidden or DownloadFailureKind.InvalidOutput ? "Ver ferramentas" : "Abrir no YouTube";
     [JsonIgnore] public bool IsActive => Status is JobStatus.Queued or JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Verifying or JobStatus.Paused;
     [JsonIgnore] public bool IsBusy => Status is JobStatus.Preparing or JobStatus.Downloading or JobStatus.Converting or JobStatus.Verifying;
+    [JsonIgnore] public bool IsQueued => Status == JobStatus.Queued;
     [JsonIgnore] public bool CanPause => IsBusy || Status == JobStatus.Queued;
     [JsonIgnore] public bool CanResume => Status == JobStatus.Paused;
     [JsonIgnore] public bool CanRetry => Status is JobStatus.Error or JobStatus.Cancelled;
@@ -113,6 +114,16 @@ public sealed class DownloadJob : ObservableObject
         return duration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}" : $"{duration.Minutes}:{duration.Seconds:00}";
     }
     [JsonIgnore] public string StatusText => Status switch { JobStatus.Queued => "Na fila", JobStatus.Preparing => "Encontrando a música…", JobStatus.Downloading => "Baixando", JobStatus.Converting => AudioFormat == "mp3" ? "Convertendo e gravando tags…" : "Preparando áudio original…", JobStatus.Verifying => "Verificando o arquivo…", JobStatus.Paused => "Pausado", JobStatus.Completed => "Concluído", JobStatus.Cancelled => "Cancelado", _ => "Não foi possível baixar" };
+    [JsonIgnore] public string StatusIcon => Status switch
+    {
+        JobStatus.Completed => "Check",
+        JobStatus.Queued => "Clock",
+        JobStatus.Paused => "Pause",
+        JobStatus.Cancelled => "Close",
+        JobStatus.Error => "Alert",
+        _ => "Download"
+    };
+    [JsonIgnore] public string RemoveAccessibleName => $"Remover da lista: {Title}";
     [JsonIgnore] public string TransferText => Status == JobStatus.Downloading ? $"{(Speed >= 1_000_000 ? $"{Speed / 1_000_000:F1} MB/s" : $"{Speed / 1000:F0} KB/s")}  ·  {(Eta > 0 ? $"cerca de {Eta:F0}s restantes" : "Calculando tempo…")}" : StatusText;
     [JsonIgnore] public string ActionLabel => CanPause ? "Pausar" : CanResume ? "Retomar" : CanRetry ? "Tentar novamente" : "Abrir pasta";
     [JsonIgnore] public string ActionIcon => CanPause ? "Pause" : CanResume ? "Play" : CanRetry ? "Retry" : "Folder";
@@ -123,7 +134,7 @@ public sealed class DownloadJob : ObservableObject
     [JsonIgnore] public string ProgressAccessibleName => $"Download: {Title}";
     [JsonIgnore] public string RecoveryAccessibleName => $"{RecoveryLabel}: {Title}";
     [JsonIgnore] public string StatusAccessibleName => $"{Title}: {StatusText}";
-    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(MetadataSummary)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
+    public void RefreshMetadata() { Raise(nameof(Details)); Raise(nameof(MetadataSummary)); Raise(nameof(TransferText)); Raise(nameof(HasSourceAudio)); Raise(nameof(SourceAudioText)); Raise(nameof(RecoveryLabel)); Raise(nameof(RecoveryAccessibleName)); Raise(nameof(ActionIcon)); Raise(nameof(ActionAccessibleName)); Raise(nameof(MenuAccessibleName)); Raise(nameof(RemoveAccessibleName)); Raise(nameof(CancelAccessibleName)); Raise(nameof(ReorderAccessibleName)); Raise(nameof(ProgressAccessibleName)); Raise(nameof(StatusAccessibleName)); }
     public DownloadJob Copy() => new() { Id = Id, Url = Url, Title = Title, Channel = Channel, Thumbnail = Thumbnail, Duration = Duration, Status = Status, Progress = Progress, Speed = Speed, Eta = Eta, AudioFormat = AudioFormat, EmbedCover = EmbedCover, NumberTracks = NumberTracks, NamingPattern = NamingPattern, TrackNumber = TrackNumber, MetadataSummary = MetadataSummary, Quality = Quality, BestQuality = BestQuality, SourceCodec = SourceCodec, SourceBitrate = SourceBitrate, SourceSampleRate = SourceSampleRate, Destination = Destination, RootDestination = RootDestination, PlaylistId = PlaylistId, PlaylistTitle = PlaylistTitle, OutputVersion = OutputVersion, CreatedAt = CreatedAt, FilePath = FilePath, Error = Error, FailureKind = FailureKind, Diagnostic = Diagnostic };
     public void Apply(DownloadJob source)
     {

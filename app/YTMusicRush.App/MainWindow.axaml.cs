@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         var select = this.FindControl<Button>("SelectModeButton")!; Grid.SetColumn(select, compact ? 1 : 3); Grid.SetRow(select, compact ? 1 : 0);
         var heading = this.FindControl<Grid>("CollectionHeading")!; heading.ColumnDefinitions = new(compact ? "*" : "*,Auto");
         var actions = this.FindControl<StackPanel>("CollectionActions")!; Grid.SetColumn(actions, compact ? 0 : 1); Grid.SetRow(actions, compact ? 1 : 0);
+        actions.Margin = compact ? new(0, 7, 0, 0) : new(0);
         this.FindControl<ScrollViewer>("QueueScroll")!.MaxHeight = Math.Max(180, ClientSize.Height - 550 - (compact ? 95 : 0) - (_vm.HasRecovered ? 66 : 0) - (_vm.IsSelecting ? 60 : 0));
         this.FindControl<Border>("SettingsPanel")!.Width = Math.Min(414, Math.Max(0, ClientSize.Width - 24));
         this.FindControl<TextBlock>("HealthStatus")!.IsVisible = ClientSize.Width >= 1000;
