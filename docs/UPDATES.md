@@ -1,4 +1,4 @@
-# Atualizações — YTMusicRush 1.3.6
+# Atualizações — YTMusicRush
 
 ## Aplicativo
 
@@ -6,7 +6,7 @@ Abra **Configurações → Atualizações do YTMusicRush → Verificar versão**
 
 Desde 1.3.10, o aviso da tela principal também mostra barra e porcentagem do download, com **Cancelar download** no próprio cartão. A barra é indeterminada enquanto aguarda resposta; após receber os bytes, acompanha a porcentagem transferida. O mesmo estado aparece nas configurações. Durante a operação, as ações de iniciar/adiar cedem lugar ao cancelamento; ao cancelar ou falhar, a mensagem permanece e o botão de tentar novamente volta. A barra do aviso acompanha apenas a atualização do aplicativo, sem mostrar o progresso de FFmpeg/ffprobe.
 
-O repositório é privado. Neste computador, o app pode usar a sessão já conectada do GitHub CLI oficial. Em outro computador, conecte sua própria conta no GitHub CLI ou informe no painel um token com permissão de leitura de conteúdo de `HeliumMarcos/YTMusicRush` e clique em **Salvar acesso**. O usuário precisa ter acesso ao repositório. Tokens ficam protegidos pelo Windows para o usuário atual; não acompanham a distribuição ou a extensão. **Remover acesso** apaga a credencial salva neste perfil; desmarque também o uso do GitHub CLI se desejar desabilitar essa outra fonte de acesso.
+Desde 1.3.13, o app consulta o GitHub anonimamente e usa os links públicos da release para baixar o setup e o arquivo de checksums. **Acesso opcional ao GitHub** permite usar a sessão local do GitHub CLI ou um token salvo para repetir uma consulta que atingiu o limite da API. O Windows protege o token no perfil atual, e **Remover acesso** apaga essa credencial.
 
 O app consulta somente releases estáveis, confere a origem do arquivo, o tamanho e o SHA-256 publicado pela API e pelo arquivo `SHA256SUMS.txt`. O instalador é conferido novamente antes de ser executado. Pacote inválido, autenticação recusada ou download interrompido não inicia a instalação.
 
@@ -26,7 +26,7 @@ Pause os downloads antes de atualizar/restaurar ferramentas. O app verifica o SH
 
 O instalador inclui as versões fixadas em `app/distribution/tools/manifest.json`; uma reinstalação completa pode repor essas versões. Consulte novamente as ferramentas após reinstalar. Arquivos de áudio existentes não são recodificados.
 
-A distribuição 1.3.8 inclui FFmpeg e ffprobe 9.0.2 do mesmo pacote Gyan. O cache de preparação do instalador segue a versão fixada no manifesto, com SHA-256 do ZIP e de cada executável verificados.
+A distribuição 1.3.13 inclui yt-dlp 2026.12.12, Node.js 26.15.1 LTS e FFmpeg/ffprobe 9.1 do mesmo pacote Gyan. O cache de preparação do instalador segue a versão fixada no manifesto, com SHA-256 do ZIP e de cada executável verificados.
 
 ## Distribuição e versão
 

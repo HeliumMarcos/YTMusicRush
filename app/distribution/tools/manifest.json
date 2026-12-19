@@ -1,7 +1,6 @@
 {
-  "ytDlp": { "version": "2026.10.26", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe", "sha256": "F5389D3698ECDE4EF06F4E6B1CE0294FE9AC1396228C8990B8D3416D6D177A7D" },
-  "node": { "version": "24.18.0", "url": "https://nodejs.org/dist/v24.18.0/win-x64/node.exe", "sha256": "9A4EB5F1C29C6A2E93852EAD46B999E284A6A5CA8BAB4D4E241D587D025A52DE" },
-  "ffmpeg": { "version": "9.0.2", "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build.zip", "archiveSha256": "759D0A9831C436A0EB331AD36F236C06CB04AAA0005DA46571F0E9D3D9206F6B", "ffmpegSha256": "589E50B766D251AFDF181DD664D40BD94407E200B019989FD7468C7D118A28D0", "ffprobeSha256": "02264DFA4F56BAAA31E443ECE8AA16D397F6B008200E7FD184D22B9009E75FD3", "source": "https://github.com/FFmpeg/FFmpeg/tree/946fcce07b" },
-  "nsis": { "version": "3.0.4.1", "url": "https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z", "sha256": "9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA" },
-  "extractor": { "url": "https://www.7-zip.org/a/7zr.exe", "sha256": "256FECA8E274E5DA655E2A284FABAFD9F554365EB164862089DACD4E8276D282" }
+  "ytDlp": { "version": "2026.12.12", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe", "sha256": "4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6" },
+  "node": { "version": "26.15.1", "url": "https://nodejs.org/dist/v26.15.1/win-x64/node.exe", "sha256": "B1ACE379282A421FDD144E7B4B6870BEC23DABA268F8919E3405B307D7C5500E" },
+  "ffmpeg": { "version": "9.1", "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip", "archiveSha256": "F9A83BE8F97B8989A223A15E4AF234ACCD0842BACF7C126AF5A3AAE759785E48", "ffmpegSha256": "3AB4A9C404504EBFF6662D6A48661DB952F88EE7FB7D5949A711CAD7A763B2CF", "ffprobeSha256": "FF181A5B52664AAE7A9F673C3A718440706B33511E8A3E38064FF4F21F1A7BED", "source": "https://github.com/FFmpeg/FFmpeg/tree/74e4393595" },
+  "nsis": { "version": "3.13", "url": "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip", "sha256": "BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8" }
 }

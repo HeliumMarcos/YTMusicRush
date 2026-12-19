@@ -119,6 +119,8 @@ public sealed class EntryUiTests
         await vm.PasteAsync(MixedUrl); await vm.SubmitAsync(); await vm.InspectEntryAsync(false); Render();
         Assert.True(vm.HasPlaylist); Assert.False(vm.HasEntryReview); Assert.Empty(vm.Jobs); Assert.Empty(runner.Analyses); Assert.Equal(0, runner.Downloads);
         Assert.True(window.FindControl<Border>("PlaylistChoiceCard")!.IsEffectivelyVisible); Assert.True(window.FindControl<TextBlock>("PlaylistChoiceTitle")!.IsFocused);
+        Assert.False(window.FindControl<ScrollViewer>("MainScroll")!.IsEffectivelyEnabled);
+        Assert.Equal("Playlist completa", window.FindControl<Button>("ChoosePlaylistButton")!.Content);
         Assert.True(window.FindControl<Button>("ChooseVideoButton")!.IsEffectivelyEnabled); Assert.True(window.FindControl<Button>("ChoosePlaylistButton")!.IsEffectivelyEnabled); Assert.False(vm.DownloadCommand.CanExecute(null));
         Assert.True(window.FindControl<Border>("DropCard")!.Bounds.Height <= (width < 800 ? 270 : 192));
         var scroll = window.FindControl<ScrollViewer>("MainScroll")!; Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 1);

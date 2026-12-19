@@ -2,7 +2,7 @@
 
 ## Usar
 
-Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Quando o endereço contém vídeo e playlist, o app sempre pergunta **Vídeo ou playlist?**, antes de consultar a lista ou iniciar transferências. **Só este vídeo** adiciona o vídeo atual; **Playlist** abre uma seleção de até 100 faixas, confirmada em **Baixar seleção**. A pergunta também vale com início automático e pela extensão. Mixes preservam o vídeo de referência; se a lista falhar, o vídeo avulso continua disponível.
+Cole um link válido para iniciar o download: **Colou, baixou** vem ativado por padrão. Você pode desativá-lo nas configurações e usar **Baixar MP3** ou Enter. Também é possível arrastar o link para a janela. Quando o endereço contém vídeo e playlist, o app exibe a janela **O que você quer baixar?** antes de consultar a lista. **Só esta música** adiciona a faixa atual. **Playlist completa** abre uma revisão com até 100 faixas, com as disponíveis já selecionadas. Confirme em **Baixar seleção**. A pergunta também vale com início automático e pela extensão. Mixes preservam o vídeo de referência; se a lista falhar, o vídeo avulso continua disponível.
 
 Novos downloads ficam em `Pasta escolhida/AAAA-MM-DD/`. Playlists recebem outra subpasta, `Nome da playlist [identificador]/`, para separar listas com nomes iguais. A data é fixada ao adicionar o lote; pausa, retomada e reinício preservam esse destino. Arquivos e tarefas antigos permanecem nas pastas anteriores.
 
@@ -48,7 +48,7 @@ O aviso de atualização da tela principal também mostra barra e porcentagem do
 
 Ao atualizar, o instalador preserva atalhos existentes do menu Iniciar e da área de trabalho, mantendo caminho e metadados usados pelas fixações do Windows. Atalhos que já foram desafixados em versões anteriores precisam ser fixados novamente pelo usuário.
 
-Tarefas pendentes e falhas são preservadas independentemente do histórico de concluídos. O limite de 100 registros vale somente para o histórico; ao reabrir, downloads interrompidos voltam pausados e podem ser retomados pelo aviso na tela. “Limpar concluídos” mantém as falhas e os pendentes. O formato v3 de `library.json` lê os perfis anteriores automaticamente.
+Tarefas pendentes e falhas são preservadas independentemente do histórico de concluídos. O limite de 100 registros vale somente para o histórico; ao reabrir, downloads interrompidos voltam pausados e podem ser retomados pelo aviso na tela. **Remover** retira um registro concluído, com falha ou cancelado. **Desfazer limpeza** restaura a última remoção individual ou limpeza de concluídos. Os arquivos de áudio permanecem no disco. O formato v3 de `library.json` lê os perfis anteriores automaticamente.
 
 Preferências e histórico ficam em `%APPDATA%/YTMusicRush/`. MP3s ficam no destino escolhido. Desinstalar o programa preserva ambos. O app não lê cookies nem acessa contas de navegador. Salve conteúdos que você tenha autorização para baixar.
 

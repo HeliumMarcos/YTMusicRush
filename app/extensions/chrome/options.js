@@ -6,7 +6,7 @@ async function connect() {
   try {
     const reply = await chrome.runtime.sendMessage({ type: "PING" });
     status.textContent = reply?.ok ? `Aplicativo conectado. Versão ${reply.version}. Abra um vídeo no YouTube e clique em Baixar MP3.` : reply?.message ?? "Instale ou atualize o aplicativo.";
-    document.getElementById("diagnostic").value = `YTMusicRush · extensão ${chrome.runtime.getManifest().version}\nConexão: ${reply?.code ?? "SEM_RESPOSTA"}\nAplicativo: ${reply?.version ?? "não confirmado"}\n${reply?.message ?? "Sem resposta do aplicativo."}`;
+    document.getElementById("diagnostic").value = `YTMusicRush · extensão ${chrome.runtime.getManifest().version}\nConexão: ${reply?.code ?? "SEM_RESPOSTA"}\nAplicativo: ${reply?.version ?? "não confirmado"}\n${reply?.message ?? "Sem resposta do aplicativo."}${reply?.detail ? "\nChrome: " + reply.detail : ""}`;
     if (reply?.ok && typeof reply.extensionDirectory === "string") folder.value = reply.extensionDirectory;
   } catch { status.textContent = "Recarregue a extensão em chrome://extensions e tente novamente."; document.getElementById("diagnostic").value = "EXTENSION_RELOAD_REQUIRED\n" + status.textContent; }
   finally { check.disabled = false; }

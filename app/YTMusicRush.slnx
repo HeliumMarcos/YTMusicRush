@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="YTMusicRush.Core/YTMusicRush.Core.csproj" />
     <Project Path="YTMusicRush.App/YTMusicRush.App.csproj" />
+    <Project Path="YTMusicRush.Bridge/YTMusicRush.Bridge.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/YTMusicRush.Tests/YTMusicRush.Tests.csproj" />

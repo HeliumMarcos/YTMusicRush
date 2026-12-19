@@ -20,8 +20,25 @@ public sealed class ReleaseUpdateTests
     {
         using var temp = new TempDirectory(); var name = "YTMusicRush-1.3.7-win-x64-Setup.exe"; var sums = Encoding.UTF8.GetBytes((scenario == "badSums" ? new string('0', 64) : Hash(Binary)) + "  " + name + "\n");
         var metadata = JsonSerializer.SerializeToUtf8Bytes(new { tag_name = "v1.3.7", draft = false, prerelease = scenario == "prerelease", assets = new[] { Asset(name, 1, Binary), Asset("SHA256SUMS.txt", 2, sums) } });
-        using var client = new HttpClient(new Handler(r => new(HttpStatusCode.OK) { Content = new ByteArrayContent(r.RequestUri!.AbsolutePath.EndsWith("latest") ? metadata : r.RequestUri.AbsolutePath.EndsWith("/2") ? sums : scenario == "truncated" ? Binary[..5] : scenario == "altered" ? Binary.Select(b => (byte)(b ^ 1)).ToArray() : Binary) }));
-        var updater = new AppReleaseUpdater(new(client));
+        using var client = new HttpClient(new Handler(r =>
+        {
+            Assert.Null(r.Headers.Authorization);
+            var uri = r.RequestUri!;
+            var data = uri.AbsoluteUri switch
+            {
+                "https://api.github.com/repos/HeliumMarcos/YTMusicRush/releases/latest" => metadata,
+                "https://github.com/HeliumMarcos/YTMusicRush/releases/download/v1.3.7/SHA256SUMS.txt" => sums,
+                "https://github.com/HeliumMarcos/YTMusicRush/releases/download/v1.3.7/YTMusicRush-1.3.7-win-x64-Setup.exe" => scenario switch
+                {
+                    "truncated" => Binary[..5],
+                    "altered" => Binary.Select(b => (byte)(b ^ 1)).ToArray(),
+                    _ => Binary
+                },
+                _ => throw new InvalidOperationException($"Unexpected URL: {uri}")
+            };
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
+        }));
+        var updater = new AppReleaseUpdater(new(client, _ => throw new InvalidOperationException("A consulta pública não deve buscar credenciais.")));
         if (scenario is "badSums" or "prerelease") { await Assert.ThrowsAsync<IOException>(() => updater.CheckAsync(Token)); return; }
         var release = await updater.CheckAsync(Token); var path = Path.Combine(temp.Path, release.Name);
         if (scenario is "truncated" or "altered") { await Assert.ThrowsAsync<IOException>(() => updater.DownloadAsync(release, path, null, Token)); Assert.False(File.Exists(path)); Assert.False(File.Exists(path + ".partial")); return; }
@@ -32,10 +49,15 @@ public sealed class ReleaseUpdateTests
     public async Task RedirectNeverSendsCredentialsToAssetHostAndRejectsUntrustedHosts()
     {
         var requests = new List<(string Host, bool Auth)>(); var credentialCalls = 0;
-        using var client = new HttpClient(new Handler(request => { requests.Add((request.RequestUri!.Host, request.Headers.Authorization is not null)); return request.RequestUri.Host == "api.github.com" ? new(HttpStatusCode.Redirect) { Headers = { Location = new("https://release-assets.githubusercontent.com/download") } } : new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2]) }; }));
+        using var client = new HttpClient(new Handler(request =>
+        {
+            requests.Add((request.RequestUri!.Host, request.Headers.Authorization is not null));
+            if (request.RequestUri.Host != "api.github.com") return new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2]) };
+            return request.Headers.Authorization is null ? new(HttpStatusCode.TooManyRequests) : new(HttpStatusCode.Redirect) { Headers = { Location = new("https://release-assets.githubusercontent.com/download") } };
+        }));
         var transport = new ReleaseTransport(client, _ => { credentialCalls++; return Task.FromResult<string?>("test-private-value"); });
-        Assert.Equal(new byte[] { 1, 2 }, await transport.ReadAsync(new("https://api.github.com/repos/test/assets/1"), false, 10, Token));
-        Assert.Equal(new[] { ("api.github.com", true), ("release-assets.githubusercontent.com", false) }, requests); Assert.Equal(1, credentialCalls);
+        Assert.Equal(new byte[] { 1, 2 }, await transport.ReadAsync(new("https://api.github.com/repos/test/releases/latest"), true, 10, Token));
+        Assert.Equal(new[] { ("api.github.com", false), ("api.github.com", true), ("release-assets.githubusercontent.com", false) }, requests); Assert.Equal(1, credentialCalls);
         using var badClient = new HttpClient(new Handler(_ => new(HttpStatusCode.Redirect) { Headers = { Location = new("https://evil.example/payload") } }));
         await Assert.ThrowsAsync<IOException>(() => new ReleaseTransport(badClient).ReadAsync(new("https://api.github.com/test"), false, 10, Token));
     }
@@ -44,7 +66,7 @@ public sealed class ReleaseUpdateTests
     public async Task AuthenticationErrorsAreActionableAndDoNotContainSecrets(int status)
     {
         using var client = new HttpClient(new Handler(_ => new((HttpStatusCode)status) { Content = new StringContent("secret-from-server") }));
-        var error = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new ReleaseTransport(client).ReadAsync(new("https://api.github.com/test"), true, 50, Token)); Assert.Contains("token", error.Message); Assert.DoesNotContain("secret", error.Message);
+        var error = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new ReleaseTransport(client).ReadAsync(new("https://api.github.com/test"), true, 50, Token)); Assert.Contains("GitHub", error.Message); Assert.DoesNotContain("secret", error.Message);
     }
     [Fact]
     public async Task CredentialIsProtectedAndCanBeRemovedWithoutTouchingPreferences()

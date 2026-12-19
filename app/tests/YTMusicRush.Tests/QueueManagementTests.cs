@@ -51,6 +51,26 @@ public sealed class QueueManagementTests
         Assert.Equal(5, (await store.LoadAsync(TestContext.Current.CancellationToken)).Jobs.Count);
     }
     [Fact]
+    public async Task RemovingAnIndividualRecordPreservesFilesAndCanBeUndoneInPlace()
+    {
+        using var temp = new TempDirectory();
+        var jobs = new[] { Job(temp.Path, JobStatus.Completed, 1), Job(temp.Path, JobStatus.Error, 2), Job(temp.Path, JobStatus.Cancelled, 3), Job(temp.Path, JobStatus.Paused, 4) };
+        jobs[0].FilePath = Path.Combine(temp.Path, "música.mp3");
+        await File.WriteAllTextAsync(jobs[0].FilePath!, "audio", TestContext.Current.CancellationToken);
+        await using var queue = new DownloadQueue(Tools, new(), jobs, new Blocking());
+        Assert.Empty(queue.RemoveRecord(jobs[3].Id));
+        foreach (var job in jobs.Take(3))
+        {
+            var removed = queue.RemoveRecord(job.Id);
+            Assert.Equal(job.Id, Assert.Single(removed).Job.Id);
+            Assert.Equal(jobs.Where(j => j.Id != job.Id).Select(j => j.Id), queue.Snapshot.Select(j => j.Id));
+            Assert.Equal(1, queue.RestoreFinished(removed));
+            Assert.Equal(jobs.Select(j => j.Id), queue.Snapshot.Select(j => j.Id));
+        }
+        Assert.True(File.Exists(jobs[0].FilePath));
+    }
+
+    [Fact]
     public async Task RemovingRunningJobPreservesPartialAndSuppressesLateCallbacks()
     {
         using var temp = new TempDirectory(); var job = Job(temp.Path, JobStatus.Paused, 1); var runner = new LateCallback();

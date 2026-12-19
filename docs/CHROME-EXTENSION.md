@@ -1,10 +1,10 @@
 # Extensão do Chrome — YTMusicRush
 
-A extensão coloca um botão **Baixar MP3** acima do vídeo, à direita no YouTube. Vídeos avulsos são enviados para a fila usando as preferências salvas. Desde 1.3.9, endereços com vídeo e playlist preservam ambos e abrem a pergunta **Vídeo ou playlist?** no aplicativo, inclusive Mixes. Nenhum áudio é adicionado antes da escolha. **Só este vídeo** usa apenas o vídeo atual; **Playlist** consulta as faixas para seleção e confirmação.
+A extensão coloca um botão **Baixar MP3** acima do vídeo, à direita no YouTube. Vídeos avulsos são enviados para a fila usando as preferências salvas. Quando o link contém um vídeo e uma playlist, inclusive um Mix, o aplicativo abre o modal **O que você quer baixar?**. **Só esta música** envia a faixa atual para a fila. **Playlist completa** abre a revisão com as faixas disponíveis já selecionadas, dentro do limite de 100 faixas por análise e das vagas na fila.
 
 ## Ativar
 
-1. Instale o YTMusicRush 1.1.0 ou mais recente.
+1. Instale o YTMusicRush 1.3.13 ou mais recente no mesmo usuário do Windows que usa o Chrome.
 2. No aplicativo, abra **Configurações → Extensão do Chrome → Abrir pasta da extensão**.
 3. No Chrome, digite `chrome://extensions`, ative **Modo do desenvolvedor** e clique em **Carregar sem compactação**.
 4. Selecione a pasta `%LOCALAPPDATA%\Programs\YTMusicRush\ChromeExtension` e recarregue o YouTube.
@@ -17,7 +17,7 @@ A instalação local segue o [procedimento oficial do Chrome para extensões sem
 
 Manifest V3, botão isolado em Shadow DOM, observador de mudanças e navegação interna do YouTube. O service worker valida a origem, o quadro principal e se o link corresponde ao vídeo da aba antes de chamar Native Messaging.
 
-O host nativo é o próprio `YTMusicRush.exe`, em um modo sem janela reconhecido pela origem da extensão. Ele valida a origem e o formato da mensagem, abre o app quando necessário e envia o pedido por um named pipe restrito ao usuário atual. O app confirma a entrada na fila ou informa que a escolha está pendente. Nesse segundo caso, a extensão mostra **Escolher no aplicativo**. Um link diferente em edição é preservado; o usuário recebe orientação para concluí-lo ou cancelá-lo. Pedidos repetidos com o mesmo identificador são reconhecidos. Não há servidor HTTP local, cookies, leitura de conta ou serviço remoto do YTMusicRush.
+O host nativo `YTMusicRush.Bridge.exe` responde pelo canal padrão do Chrome e usa o runtime .NET incluído no pacote. Ele valida a origem e o formato da mensagem, abre o app quando necessário e envia o pedido por um named pipe restrito ao usuário atual. O app confirma a entrada na fila ou informa que a escolha está pendente. Nesse segundo caso, a extensão mostra **Escolher no aplicativo**. Um link diferente em edição é preservado; o usuário recebe orientação para concluí-lo ou cancelá-lo. Pedidos repetidos com o mesmo identificador são reconhecidos. Não há servidor HTTP local, cookies, leitura de conta ou serviço remoto do YTMusicRush.
 
 Desde 1.3.11, se o aplicativo estiver fechado, clicar em **Baixar MP3** inicia o YTMusicRush com a janela visível e o ícone na barra de tarefas, antes de confirmar o pedido. O conector aguarda o aplicativo estar pronto para receber o link. Se já estiver em execução, o pedido reutiliza a mesma instância; **Ver na fila** revela a janela quando você quiser. Desde 1.3.9, vídeo com playlist abre a janela para a escolha. O atalho do aplicativo também revela uma instância que já estava em segundo plano. Ao trocar de vídeo ou playlist, o estado e a ação de visualizar a fila são reiniciados. Encerrar a janela encerra o aplicativo; um próximo clique na extensão o inicia novamente com a janela visível.
 
@@ -26,7 +26,7 @@ Desde a versão 1.2.1, o service worker consulta a URL atual com `chrome.tabs.ge
 - Host: `com.ytmusicrush.bridge`.
 - ID fixo da extensão: `fdjdjedbnfebocdbjfkpildhcmcobmjc`.
 - Registro: `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge`.
-- O instalador e o desinstalador gerenciam somente esse registro do projeto.
+- O instalador registra o host para o usuário atual. **Configurações → Extensão do Chrome → Reparar conexão** permite restaurar esse registro na instalação existente.
 - O ID é derivado da chave pública em `manifest.json`. Uma eventual publicação na loja exige alinhar essa chave/ID ao cadastro da Chrome Web Store e gerar nova distribuição do app.
 
 Referências: [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), [chave e ID da extensão](https://developer.chrome.com/docs/extensions/reference/manifest/key).
@@ -49,4 +49,4 @@ Para conferir um download real pela extensão, inicie o executável publicado co
 
 ## Diagnóstico de conexão
 
-A página da extensão distingue conector ausente, acesso recusado, falha ao iniciar e erro de comunicação. O botão **Copiar diagnóstico** inclui versões da extensão/app e o código da conexão. Falhas de fila do aplicativo são apresentadas como resposta do app, sem sugerir incorretamente um problema de instalação.
+A página da extensão distingue conector ausente, acesso recusado, falha ao iniciar e erro de comunicação. O botão **Copiar diagnóstico** inclui versões da extensão e do app, o código da conexão e a mensagem retornada pelo Chrome. Falhas de fila do aplicativo são apresentadas como resposta do app, sem sugerir incorretamente um problema de instalação.

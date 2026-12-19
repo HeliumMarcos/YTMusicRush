@@ -31,7 +31,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public string InputError { get => _inputError; set { if (Set(ref _inputError, value)) Raise(nameof(HasInputError)); } }
     public bool HasInputError => InputError.Length > 0;
     private bool _isSettingsOpen;
-    public bool IsSettingsOpen { get => _isSettingsOpen; set { if (Set(ref _isSettingsOpen, value) && !value) ApplyTheme(); } }
+    public bool IsSettingsOpen { get => _isSettingsOpen; set { if (Set(ref _isSettingsOpen, value)) { if (!value) ApplyTheme(); Raise(nameof(ShowPlaylistChoice)); Raise(nameof(CanUseMainContent)); } } }
+    public bool ShowPlaylistChoice => HasPlaylist && !IsSettingsOpen;
+    public bool CanUseMainContent => !HasPlaylist && !IsSettingsOpen;
     private bool _isAdding;
     public bool IsAdding { get => _isAdding; set { if (Set(ref _isAdding, value)) { Raise(nameof(DownloadLabel)); DownloadCommand.Refresh(); } } }
     public string DownloadLabel => IsAnalyzing ? "Analisando link…" : IsAdding ? "Preparando…" : HasEntryReview ? "Baixar seleção" : "Baixar " + Settings.AudioFormat.ToUpperInvariant();
@@ -75,7 +77,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public bool HasToast => Toast.Length > 0;
     public bool ToastIsError { get; private set; }
     private YouTubeLink? _playlist;
-    public YouTubeLink? Playlist { get => _playlist; private set { if (Set(ref _playlist, value)) { Raise(nameof(HasPlaylist)); Raise(nameof(PlaylistHasVideo)); RaiseReview(); } } }
+    public YouTubeLink? Playlist { get => _playlist; private set { if (Set(ref _playlist, value)) { Raise(nameof(HasPlaylist)); Raise(nameof(PlaylistHasVideo)); Raise(nameof(ShowPlaylistChoice)); Raise(nameof(CanUseMainContent)); Raise(nameof(PlaylistChoiceHint)); RaiseReview(); } } }
+    public string PlaylistChoiceHint => Playlist?.PlaylistId?.StartsWith("RD", StringComparison.Ordinal) == true
+        ? "O YouTube gerou um Mix para esta música. Você pode baixar só a faixa atual ou revisar as faixas disponíveis do Mix."
+        : "Baixe a faixa atual ou revise a playlist com todas as faixas disponíveis já selecionadas.";
     public bool HasPlaylist => Playlist is not null;
     public bool PlaylistHasVideo => Playlist?.VideoUrl is not null;
     public ObservableCollection<DownloadJob> Jobs { get; } = [];

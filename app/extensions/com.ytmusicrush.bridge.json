@@ -1,7 +1,7 @@
 {
   "name": "com.ytmusicrush.bridge",
   "description": "YTMusicRush — conexão local com a extensão do Chrome",
-  "path": "YTMusicRush.exe",
+  "path": "YTMusicRush.Bridge.exe",
   "type": "stdio",
   "allowed_origins": ["chrome-extension://fdjdjedbnfebocdbjfkpildhcmcobmjc/"]
 }

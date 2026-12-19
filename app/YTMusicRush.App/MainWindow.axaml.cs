@@ -40,14 +40,17 @@ public partial class MainWindow : Window
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.InputError) && _vm.HasInputError)
-                Dispatcher.UIThread.Post(() => { if (!_vm.IsSettingsOpen && _vm.HasInputError) { var error = this.FindControl<TextBlock>("InputErrorText")!; error.BringIntoView(); error.Focus(); } }, DispatcherPriority.Loaded);
-            if (args.PropertyName == nameof(MainViewModel.HasPlaylist) && _vm.HasPlaylist)
-                FocusPlaylistChoice();
+                Dispatcher.UIThread.Post(() => { if (_vm.CanUseMainContent && _vm.HasInputError) { var error = this.FindControl<TextBlock>("InputErrorText")!; error.BringIntoView(); error.Focus(); } }, DispatcherPriority.Loaded);
+            if (args.PropertyName == nameof(MainViewModel.ShowPlaylistChoice))
+            {
+                if (_vm.ShowPlaylistChoice) FocusPlaylistChoice();
+                else if (!_vm.IsSettingsOpen) Dispatcher.UIThread.Post(() => { if (_vm.CanUseMainContent && !_vm.HasInputError) UrlInput.Focus(); }, DispatcherPriority.Loaded);
+            }
             if (args.PropertyName is nameof(MainViewModel.HasRecovered) or nameof(MainViewModel.IsSelecting)) ApplyAdaptiveLayout();
             if (args.PropertyName == nameof(MainViewModel.IsSettingsOpen))
             {
                 if (_vm.IsSettingsOpen) _settingsReturnFocus = _lastMainFocus ?? FocusManager?.GetFocusedElement() as Control;
-                Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else if (_settingsReturnFocus?.IsEffectivelyVisible == true && _settingsReturnFocus.IsEffectivelyEnabled) _settingsReturnFocus.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); }, DispatcherPriority.Loaded);
+                Dispatcher.UIThread.Post(() => { if (_vm.IsSettingsOpen) this.FindControl<Button>("CloseSettingsButton")?.Focus(); else if (_vm.ShowPlaylistChoice) FocusPlaylistChoice(); else if (_settingsReturnFocus?.IsEffectivelyVisible == true && _settingsReturnFocus.IsEffectivelyEnabled) _settingsReturnFocus.Focus(); else this.FindControl<Button>("SettingsButton")?.Focus(); }, DispatcherPriority.Loaded);
             }
         };
         _vm.DownloadsNotified += notice =>
@@ -128,6 +131,7 @@ public partial class MainWindow : Window
         if (args.Key == Key.Escape && this.GetVisualDescendants().OfType<ComboBox>().Any(c => c.IsDropDownOpen)) return;
         if (args.Key == Key.Escape && _vm.IsSettingsOpen) { _vm.IsSettingsOpen = false; args.Handled = true; return; }
         if (args.Key == Key.Escape && _vm.HasPlaylist) { _vm.CancelPlaylistCommand.Execute(null); UrlInput.Focus(); args.Handled = true; return; }
+        if (_vm.ShowPlaylistChoice) return;
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.OemComma) { if (!_vm.IsSettingsOpen) _vm.OpenSettings(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.L) { UrlInput.Focus(); UrlInput.SelectAll(); UrlInput.BringIntoView(); args.Handled = true; }
         if (!_vm.IsSettingsOpen && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.F) { var search = this.FindControl<TextBox>("QueueSearch")!; search.Focus(); search.SelectAll(); search.BringIntoView(); args.Handled = true; }
@@ -173,12 +177,34 @@ public partial class MainWindow : Window
         return reply;
     }
     private void ShowQueue() { Show(); ShowInTaskbar = true; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }
-    private void FocusPlaylistChoice() => Dispatcher.UIThread.Post(() => { if (!_vm.IsSettingsOpen && _vm.HasPlaylist && !_vm.HasInputError) { var choice = this.FindControl<TextBlock>("PlaylistChoiceTitle")!; choice.BringIntoView(); choice.Focus(); } }, DispatcherPriority.Loaded);
+    private void FocusPlaylistChoice() => Dispatcher.UIThread.Post(() => { if (_vm.ShowPlaylistChoice) this.FindControl<TextBlock>("PlaylistChoiceTitle")?.Focus(); }, DispatcherPriority.Loaded);
     private void OnOpenChromeExtension(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "ChromeExtension");
         try { if (Directory.Exists(directory)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(directory) { UseShellExecute = true }); else _vm.ShowToast("Instale a versão atual do YTMusicRush para incluir a extensão.", true); }
         catch { _vm.ShowToast("Não foi possível abrir a pasta da extensão.", true); }
+    }
+    private void OnRepairChromeExtension(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "YTMusicRush");
+        var manifest = Path.Combine(directory, BrowserIntegration.HostName + ".json");
+        if (!Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory).Equals(directory, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(manifest) || !File.Exists(Path.Combine(directory, "YTMusicRush.Bridge.exe")))
+        {
+            _vm.ShowToast("Abra o YTMusicRush pelo menu Iniciar. Se o conector estiver ausente, execute o instalador atual.", true);
+            return;
+        }
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Google\Chrome\NativeMessagingHosts\" + BrowserIntegration.HostName);
+            key.SetValue("", manifest, Microsoft.Win32.RegistryValueKind.String);
+            _vm.ShowToast("Conexão registrada neste usuário. Clique em Verificar conexão na extensão do Chrome.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _vm.ShowToast("O Windows recusou o registro da conexão neste usuário. Confira as permissões e tente novamente.", true);
+        }
     }
     private async void OnChooseFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
     {
@@ -197,6 +223,12 @@ public partial class MainWindow : Window
     private DownloadJob? FindJob(object? sender) => (sender as Control)?.DataContext as DownloadJob;
     private void OnTrackAction(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (FindJob(sender) is { } job) _vm.Control(job); }
     private void OnTrackCancel(object? sender, Avalonia.Interactivity.RoutedEventArgs args) { if (FindJob(sender) is { } job) _vm.Control(job, "cancel"); }
+    private void OnRemoveTrack(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        if (FindJob(sender) is not { } job) return;
+        _vm.RemoveRecord(job.Id);
+        this.FindControl<Button>("UndoClearButton")?.Focus();
+    }
     private void OnGripKeyDown(object? sender, KeyEventArgs args)
     {
         if (args.KeyModifiers.HasFlag(KeyModifiers.Alt) && args.Key is Key.Up or Key.Down && FindJob(sender) is { } job) { _vm.Move(job, args.Key == Key.Up ? -1 : 1); args.Handled = true; }
@@ -215,16 +247,17 @@ public partial class MainWindow : Window
     }
     private void OnDragOver(object? sender, DragEventArgs args)
     {
+        if (!_vm.CanUseMainContent) { args.DragEffects = DragDropEffects.None; return; }
         var text = args.DataTransfer.TryGetText();
         if (text?.StartsWith("YTMusicRush:job:", StringComparison.Ordinal) == true) { args.DragEffects = DragDropEffects.Move; return; }
-        if (_vm.IsSettingsOpen || string.IsNullOrWhiteSpace(text)) { args.DragEffects = DragDropEffects.None; return; }
+        if (string.IsNullOrWhiteSpace(text)) { args.DragEffects = DragDropEffects.None; return; }
         args.DragEffects = DragDropEffects.Copy; DragLayer.IsVisible = true; args.Handled = true;
     }
     private void OnDragLeave(object? sender, DragEventArgs args) => DragLayer.IsVisible = false;
     private void OnDrop(object? sender, DragEventArgs args)
     {
         DragLayer.IsVisible = false;
-        if (_vm.IsSettingsOpen) return;
+        if (!_vm.CanUseMainContent) return;
         var text = args.DataTransfer.TryGetText();
         if (text is null || text.StartsWith("YTMusicRush:job:", StringComparison.Ordinal)) return;
         _vm.Url = text.Trim(); _vm.Run(_vm.SubmitAsync); args.Handled = true;

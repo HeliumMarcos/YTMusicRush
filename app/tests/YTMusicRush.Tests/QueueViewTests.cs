@@ -84,6 +84,29 @@ public sealed class QueueViewTests
         await vm.DisposeAsync(); Assert.Equal(299, (await new LibraryStore(profile).LoadAsync(TestContext.Current.CancellationToken)).Jobs.Count);
     }
     [AvaloniaFact]
+    public async Task RemoveButtonClearsOnlyTheFailedRowAndPersistsAfterClosing()
+    {
+        using var temp = new TempDirectory();
+        var profile = new LibraryStore(Path.Combine(temp.Path, "profile"));
+        var failed = Job(2, temp.Path); failed.Status = JobStatus.Error; failed.Error = "Falha de teste";
+        var paused = Job(1, temp.Path);
+        await profile.SaveAsync(new() { Jobs = [failed, paused] }, TestContext.Current.CancellationToken);
+        await using var vm = new MainViewModel();
+        await vm.InitializeAsync(Path.Combine(temp.Path, "missing-tools"), profile.DirectoryPath, null);
+        var window = new MainWindow(vm, false) { Width = 640, Height = 960 }; window.Show(); Render();
+        Button RemoveButton() => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RemoveTrackButton" && b.IsEffectivelyVisible);
+
+        RemoveButton().RaiseEvent(new(Button.ClickEvent)); Render();
+        Assert.Equal(paused.Id, Assert.Single(vm.Jobs).Id);
+        Assert.True(vm.CanUndoClear);
+        vm.UndoClearCommand.Execute(null); Render();
+        Assert.Equal(failed.Id, vm.Jobs[0].Id);
+        RemoveButton().RaiseEvent(new(Button.ClickEvent)); Render();
+        window.Close(); await vm.DisposeAsync();
+        Assert.Equal(paused.Id, Assert.Single((await profile.LoadAsync(TestContext.Current.CancellationToken)).Jobs).Id);
+    }
+
+    [AvaloniaFact]
     public async Task UndoRestoresOnlyClearedCompletedAndSelectionSurvivesClear()
     {
         using var temp = new TempDirectory(); var jobs = Enumerable.Range(0, 5).Select(i => Job(i, temp.Path)).ToList(); jobs[1].Status = jobs[3].Status = JobStatus.Completed;

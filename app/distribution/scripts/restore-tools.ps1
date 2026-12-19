@@ -19,7 +19,7 @@ $ffprobePath = Join-Path $toolsPath 'ffprobe.exe'
 $hasFfmpeg = (Test-Path -LiteralPath $ffmpegPath) -and (Test-Path -LiteralPath $ffprobePath)
 if ($hasFfmpeg) { $hasFfmpeg = (Get-FileHash -LiteralPath $ffmpegPath).Hash -eq $manifest.ffmpeg.ffmpegSha256 -and (Get-FileHash -LiteralPath $ffprobePath).Hash -eq $manifest.ffmpeg.ffprobeSha256 }
 if (-not $hasFfmpeg) {
-    $archive = Join-Path $cachePath ("ffmpeg-$($manifest.ffmpeg.version).zip")
+    $archive = Join-Path $cachePath ([IO.Path]::GetFileName(([uri]$manifest.ffmpeg.url).AbsolutePath))
     Get-VerifiedFile $manifest.ffmpeg.url $archive $manifest.ffmpeg.archiveSha256
     $extractPath = Join-Path $cachePath ("ffmpeg-$($manifest.ffmpeg.version)")
     Expand-Archive -LiteralPath $archive -DestinationPath $extractPath -Force
@@ -30,12 +30,12 @@ if (-not $hasFfmpeg) {
     Copy-Item -LiteralPath $ffprobe.FullName -Destination $ffprobePath
 }
 if ($BuildCompiler) {
-    $extractor = Join-Path $cachePath '7zr.exe'; $archive = Join-Path $cachePath 'nsis.7z'; $compiler = Join-Path $cachePath 'nsis\makensis.exe'
+    $archive = Join-Path $cachePath "nsis-$($manifest.nsis.version).zip"
+    $compiler = Join-Path $cachePath "nsis-$($manifest.nsis.version)\makensis.exe"
     if (-not (Test-Path -LiteralPath $compiler)) {
-        Get-VerifiedFile $manifest.extractor.url $extractor $manifest.extractor.sha256
         Get-VerifiedFile $manifest.nsis.url $archive $manifest.nsis.sha256
-        & $extractor x $archive ('-o' + (Join-Path $cachePath 'nsis')) -y
-        if ($LASTEXITCODE -ne 0) { throw 'Falha ao extrair o compilador portátil.' }
+        Expand-Archive -LiteralPath $archive -DestinationPath $cachePath -Force
+        if (-not (Test-Path -LiteralPath $compiler)) { throw 'Falha ao extrair o compilador portátil.' }
     }
 }
 Write-Output 'Ferramentas verificadas com SHA-256.'

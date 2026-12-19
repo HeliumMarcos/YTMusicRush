@@ -16,6 +16,18 @@ const context = await chromium.launchPersistentContext("", {
 try {
   let [worker] = context.serviceWorkers(); worker ??= await context.waitForEvent("serviceworker");
   const id = worker.url().split("/")[2]; assert.equal(id, "fdjdjedbnfebocdbjfkpildhcmcobmjc");
+  if (process.env.YTMUSICRUSH_CHECK_NATIVE === "1") {
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${id}/options.html`);
+    await options.waitForFunction(() => !document.querySelector('#check').disabled && document.querySelector('#diagnostic').value.length > 0);
+    const diagnostic = await options.locator('#diagnostic').inputValue();
+    assert.match(diagnostic, /Conexão: CONNECTED/, diagnostic);
+    const version = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8')).version;
+    assert.ok(diagnostic.includes(`Aplicativo: ${version}\n`), diagnostic);
+    assert.equal(await options.locator('#folder').inputValue(), extension);
+    await options.close();
+    console.log(`Native Messaging verificado com o conector ${version}.`);
+  }
   if (process.env.YTMUSICRUSH_CHECK_DOWNLOAD !== "1") await worker.evaluate(() => {
     globalThis.nativeRequests = [];
     chrome.runtime.sendNativeMessage = (_host, request, callback) => {

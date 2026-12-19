@@ -1,6 +1,6 @@
 # Plano de melhorias — YTMusicRush
 
-Planejamento consolidado até a versão 1.3.12. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
+Planejamento consolidado até a versão 1.3.13. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ Solicitação adicional do proprietário; implementada na etapa 7 (1.3.6), sem a
 1. Reproduzir o problema com dados isolados e testar o comportamento esperado.
 2. Implementar somente o escopo da etapa; registrar decisões e pendências neste arquivo.
 3. Executar testes pertinentes e revisar a UI renderizada, incluindo temas e extensão quando afetados.
-4. Gerar instalador e ZIP, conferir arquivo/extração/hashes e publicar no repositório privado. Entregar o caminho para instalação manual pelo proprietário; não executar o instalador ou alterar a instalação deste computador, inclusive para testes, sem novo pedido explícito.
+4. Gerar instalador e ZIP, conferir arquivo/extração/hashes e publicar na release pública do repositório. Entregar o caminho para instalação manual pelo proprietário; não executar o instalador ou alterar a instalação deste computador, inclusive para testes, sem novo pedido explícito.
 
 Ao concluir uma etapa, apresentar ao proprietário o que foi feito, como foi verificado, os caminhos do instalador/release e o que ainda falta, identificando a próxima etapa.
 
@@ -197,3 +197,11 @@ Referências da análise: [4K Video Downloader](https://www.4kdownload.com/produ
 - Esta entrega organiza os arquivos do repositório. O plano de limpeza de código e medições permanece pausado.
 
 A organização da raiz foi ajustada para sete entradas, com solução, SDK e licença em app/.
+
+## Conector, atualizações públicas e fila — versão 1.3.13
+
+- Etapa 4: remoção individual de registros concluídos, com falha ou cancelados, com opção de desfazer e preservação dos arquivos.
+- Etapa 5: links com faixa e playlist ou Mix abrem um modal com foco de teclado. Ao escolher a playlist, a revisão abre com todas as faixas disponíveis selecionadas, até o limite de 100 faixas por análise.
+- Etapa 7: conector de console dedicado e reparo do registro por usuário. O app consulta releases públicas anonimamente, baixa pelo endereço público e mantém a verificação de integridade.
+- Ferramentas atualizadas para yt-dlp 2026.12.12, FFmpeg/ffprobe 9.1, Node.js 26.15.1 LTS, .NET 10.0.16 e NSIS 3.13. [Instalador e extensão da release](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.13).
+- A primeira ativação do Chrome em um computador continua manual. Assinatura, publicação na loja e etapa 8 seguem adiadas.

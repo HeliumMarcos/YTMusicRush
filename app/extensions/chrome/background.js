@@ -30,7 +30,8 @@ async function handleMessage(message, sender, respond) {
   const timeout = setTimeout(() => answer({ ok: false, message: "A confirmação demorou. Confira a fila do app antes de tentar novamente." }), 35000);
   await new Promise(resolve => chrome.runtime.sendNativeMessage(host, request, reply => {
     if (chrome.runtime.lastError) {
-      answer({ ok: false, ...nativeFailure(chrome.runtime.lastError.message) });
+      const detail = chrome.runtime.lastError.message;
+      answer({ ok: false, ...nativeFailure(detail), ...(fromHelp && { detail }) });
     } else if (typeof reply?.ok === "boolean" && typeof reply.message === "string") {
       answer({ ok: reply.ok, message: reply.message, version: reply.version, extensionDirectory: reply.extensionDirectory, requiresChoice: reply.requiresChoice === true, code: reply.ok ? "CONNECTED" : "APP_REQUEST_REJECTED" });
     } else answer({ ok: false, message: "O aplicativo não confirmou o pedido. Confira a fila do YTMusicRush." });

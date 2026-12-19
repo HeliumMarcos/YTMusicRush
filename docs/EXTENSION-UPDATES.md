@@ -15,7 +15,7 @@ O instalador substitui os arquivos na mesma pasta e grava `update-state.json` po
 
 Pedidos em andamento adiam a recarga até o retorno do conector nativo. Depois da recarga, o botão é reinjetado nas abas autorizadas do YouTube, sem recarregar a página ou duplicar o botão. O alarme pode atrasar quando o computador estiver suspenso ou o navegador ocupado.
 
-A atualização do app pode ser baixada pela integração existente com as releases privadas do GitHub. A extensão recebe seus arquivos pelo instalador: não busca nem executa código remoto, não recebe token do GitHub e não abre o aplicativo para verificar sua própria versão. O ID `fdjdjedbnfebocdbjfkpildhcmcobmjc` é preservado; a chave privada `.pem` não é necessária nem distribuída.
+A atualização do app vem da release pública do GitHub. O instalador copia os arquivos atualizados para a pasta da extensão local, preservando o ID `fdjdjedbnfebocdbjfkpildhcmcobmjc`. A extensão detecta a nova versão lendo os arquivos dessa pasta.
 
 ## Limites do Chrome
 

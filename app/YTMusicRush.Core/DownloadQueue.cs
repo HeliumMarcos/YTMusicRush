@@ -195,10 +195,20 @@ public sealed partial class DownloadQueue : IAsyncDisposable
         }
         Notify();
     }
-    public IReadOnlyList<RemovedQueueItem> ClearFinished()
+    public IReadOnlyList<RemovedQueueItem> ClearFinished() => RemoveRecords(job => job.IsCompleted);
+
+    public IReadOnlyList<RemovedQueueItem> RemoveRecord(string id) => RemoveRecords(job => job.Id == id && !job.IsActive);
+
+    private IReadOnlyList<RemovedQueueItem> RemoveRecords(Predicate<DownloadJob> matches)
     {
         List<RemovedQueueItem> removed;
-        lock (_gate) { removed = _jobs.Select((j, i) => new RemovedQueueItem(j.Copy(), i)).Where(item => item.Job.IsCompleted).ToList(); _jobs.RemoveAll(job => job.IsCompleted); }
+        lock (_gate)
+        {
+            if (_closed) return [];
+            removed = _jobs.Select((job, index) => (Job: job, Index: index))
+                .Where(item => matches(item.Job)).Select(item => new RemovedQueueItem(item.Job.Copy(), item.Index)).ToList();
+            if (removed.Count > 0) _jobs.RemoveAll(matches);
+        }
         Notify(); return removed;
     }
     public int RestoreFinished(IReadOnlyList<RemovedQueueItem> removed)
@@ -208,7 +218,7 @@ public sealed partial class DownloadQueue : IAsyncDisposable
         {
             if (_closed) return 0;
             var existing = _jobs.Select(j => j.Id).ToHashSet();
-            foreach (var item in removed.OrderBy(i => i.Index)) if (item.Job.IsCompleted && existing.Add(item.Job.Id)) { _jobs.Insert(Math.Clamp(item.Index, 0, _jobs.Count), item.Job.Copy()); restored++; }
+            foreach (var item in removed.OrderBy(i => i.Index)) if (!item.Job.IsActive && existing.Add(item.Job.Id)) { _jobs.Insert(Math.Clamp(item.Index, 0, _jobs.Count), item.Job.Copy()); restored++; }
         }
         Notify(); return restored;
     }

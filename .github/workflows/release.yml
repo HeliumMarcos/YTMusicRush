@@ -12,13 +12,36 @@ jobs:
         shell: pwsh
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.403'
+          dotnet-version: '10.0.405'
           cache: true
           cache-dependency-path: '**/packages.lock.json'
       - shell: pwsh
         run: ./app/distribution/scripts/restore-tools.ps1
       - shell: pwsh
         run: ./app/distribution/scripts/build.ps1 -Installer
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: npm ci --prefix app/extensions --ignore-scripts
+      - run: npx playwright install chromium --no-shell
+        working-directory: app/extensions
+      - name: Verify a fresh Windows install and its native messaging host
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem artifacts/release/*-Setup.exe).FullName
+          $installer = Start-Process -FilePath $setup -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+          if ($installer.ExitCode -ne 0) { throw "O instalador retornou $($installer.ExitCode)." }
+          $hostKey = 'Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge'
+          $manifest = (Get-Item -LiteralPath "HKCU:\$hostKey").GetValue('')
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\YTMusicRush'
+          if ($manifest -ne (Join-Path $installDir 'com.ytmusicrush.bridge.json')) { throw 'Registro do Chrome inesperado.' }
+          # Playwright ships unbranded Chromium, which uses its own registry prefix.
+          $chromiumKey = New-Item -Path 'HKCU:\Software\Chromium\NativeMessagingHosts\com.ytmusicrush.bridge' -Force
+          $chromiumKey.SetValue('', $manifest)
+          $env:YTMUSICRUSH_EXTENSION_DIR = Join-Path $installDir 'ChromeExtension'
+          $env:YTMUSICRUSH_CHECK_NATIVE = '1'
+          node app/extensions/tests/browser-check.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: YTMusicRush-Windows-Installer

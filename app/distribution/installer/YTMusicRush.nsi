@@ -110,7 +110,10 @@ Section "YTMusicRush (obrigatório)" MainSection
   File /r /x update-state.json "${PUBLISH_DIR}\*"
   IfErrors 0 +2
   Abort "Não foi possível copiar todos os arquivos. Feche o aplicativo e tente novamente."
+  ClearErrors
   WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\com.ytmusicrush.bridge" "" "$INSTDIR\com.ytmusicrush.bridge.json"
+  IfErrors 0 +2
+  Abort "Não foi possível registrar o conector do Chrome neste perfil do Windows."
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\YTMusicRush"
   ; Keep the existing shell link and its identity so Start pins survive updates.

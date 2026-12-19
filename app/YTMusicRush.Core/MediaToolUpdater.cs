@@ -49,7 +49,7 @@ public sealed class MediaToolUpdater(ReleaseTransport transport, IProcessRunner?
     }
     public async Task InstallAsync(string directory, ReleaseFile release, IProgress<double>? progress, CancellationToken token = default)
     {
-        if (!Path.IsPathFullyQualified(directory) || !Regex.IsMatch(release.Version, "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$") || release.Name != $"ffmpeg-{release.Version}-full_build.zip" || release.ApiUrl.Host != "api.github.com" || !Regex.IsMatch(release.ApiUrl.AbsolutePath,"^/repos/GyanD/codexffmpeg/releases/assets/[0-9]+$")) throw new IOException("Pacote de FFmpeg/ffprobe não reconhecido.");
+        if (!Path.IsPathFullyQualified(directory) || !Regex.IsMatch(release.Version, "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$") || release.Name != $"ffmpeg-{release.Version}-full_build.zip" || release.AssetUrl.Host != "api.github.com" || !Regex.IsMatch(release.AssetUrl.AbsolutePath,"^/repos/GyanD/codexffmpeg/releases/assets/[0-9]+$")) throw new IOException("Pacote de FFmpeg/ffprobe não reconhecido.");
         Directory.CreateDirectory(directory); await RecoverAsync(directory, token);
         var stage = Path.Combine(directory, "media-stage-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(stage); var zipPath = Path.Combine(stage, "tools.zip"); var journal = Path.Combine(directory, "media-tools.transaction.json");
         try

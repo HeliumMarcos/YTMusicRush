@@ -91,12 +91,19 @@ public sealed partial class MainViewModel
         var removed = _queue?.Remove(Jobs.Where(j => j.IsSelected).Select(j => j.Id).ToArray()) ?? 0;
         SyncJobs(); ScheduleSave(true); ShowToast($"{removed} registro(s) removido(s) da fila. Os arquivos no computador foram preservados.");
     }
+    public void RemoveRecord(string id) => RememberCleanup(_queue?.RemoveRecord(id) ?? [], "Item removido da fila. Use Desfazer limpeza para restaurar.");
+
     private void ClearFinished()
     {
         var cleared = _queue?.ClearFinished() ?? [];
+        RememberCleanup(cleared, $"{cleared.Count} concluído(s) retirado(s) da lista. Use Desfazer limpeza para restaurar.");
+    }
+
+    private void RememberCleanup(IReadOnlyList<RemovedQueueItem> cleared, string message)
+    {
         if (cleared.Count == 0) return;
         _lastCleared = cleared; SyncJobs(); ScheduleSave(true); Raise(nameof(CanUndoClear)); UndoClearCommand.Refresh();
-        ShowToast($"{cleared.Count} concluído(s) retirado(s) da lista. Use Desfazer limpeza para restaurar.");
+        ShowToast(message);
     }
     private bool MatchesFilter(DownloadJob j) => Filter switch { "all" => true, "active" => j.IsActive, "queued" => j.Status == JobStatus.Queued, "downloading" => j.IsBusy, "paused" => j.CanResume, "error" => j.Status == JobStatus.Error, "completed" => j.IsCompleted, "cancelled" => j.Status == JobStatus.Cancelled, _ => true };
     private void RefreshQueueCounts()

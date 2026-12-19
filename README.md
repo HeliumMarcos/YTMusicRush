@@ -16,8 +16,8 @@
 
 ## Primeiros passos
 
-1. Abra as [Releases](https://github.com/HeliumMarcos/YTMusicRush/releases) com uma conta que tenha acesso ao repositório privado. Baixe e execute o arquivo `YTMusicRush-*-win-x64-Setup.exe` da versão desejada.
-2. Abra o aplicativo e cole um link do YouTube. **Colou, baixou** vem ativado. Se o link apontar para um vídeo dentro de uma playlist, escolha **Só este vídeo** ou **Playlist**.
+1. Abra as [Releases](https://github.com/HeliumMarcos/YTMusicRush/releases). Baixe e execute o arquivo `YTMusicRush-*-win-x64-Setup.exe` da versão desejada.
+2. Abra o aplicativo e cole um link do YouTube. **Colou, baixou** vem ativado. Se o link apontar para um vídeo dentro de uma playlist, o aplicativo abre uma janela com **Só esta música** e **Playlist completa**.
 3. Acompanhe a fila e use **Abrir pasta** para encontrar os arquivos. Os novos downloads ficam em subpastas por data, com uma subpasta adicional para cada playlist.
 
 O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
@@ -27,9 +27,9 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
 | Recurso | Como funciona |
 | --- | --- |
 | Áudio | Melhor fonte disponível convertida para MP3 VBR por padrão. Também oferece bitrates fixos, M4A/AAC e Opus sem recodificação. |
-| Fila | De 1 a 8 downloads simultâneos, com pausa, retomada, pesquisa e seleção em lote. |
+| Fila | De 1 a 8 downloads simultâneos, com pausa, retomada, pesquisa, remoção individual e seleção em lote. |
 | Chrome | O botão **Baixar MP3** aparece acima do vídeo e abre o aplicativo quando ele está fechado. A extensão acompanha o instalador e é carregada pelo modo de desenvolvedor do Chrome. |
-| Atualizações | Consulte novas versões do aplicativo e das ferramentas nas configurações. O acesso a releases privadas pode usar a sessão do GitHub CLI ou um token de leitura. |
+| Atualizações | Consulte novas versões do aplicativo e das ferramentas nas configurações. O aplicativo consulta as releases públicas do GitHub sem exigir login. |
 
 ## Documentação
 
@@ -41,7 +41,7 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
 
 ## Compilar e testar
 
-Requer Windows x64, PowerShell 7 e .NET SDK 10.0.403 (ou feature band compatível, conforme `global.json`).
+Requer Windows x64, PowerShell 7 e .NET SDK 10.0.405 (ou feature band compatível, conforme `global.json`).
 
 ```powershell
 dotnet restore app/YTMusicRush.slnx --locked-mode --configfile app/NuGet.config

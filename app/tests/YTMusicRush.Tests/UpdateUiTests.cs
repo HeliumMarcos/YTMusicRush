@@ -61,7 +61,7 @@ public sealed class UpdateUiTests
             object Asset(string n, int id, byte[] bytes) => new { name = n, id, size = bytes.Length, digest = "sha256:" + Hash(bytes), url = $"https://api.github.com/repos/HeliumMarcos/YTMusicRush/releases/assets/{id}", browser_download_url = $"https://github.com/HeliumMarcos/YTMusicRush/releases/download/v99.0.0/{n}" };
             var metadata = JsonSerializer.SerializeToUtf8Bytes(new { tag_name = "v99.0.0", draft = false, prerelease = false, assets = new[] { Asset(name, 1, _binary), Asset("SHA256SUMS.txt", 2, sums) } });
             HttpContent content;
-            if (request.RequestUri!.AbsolutePath.EndsWith("/1")) { Download = new(_binary); content = new StreamContent(Download); content.Headers.ContentLength = _binary.Length; }
+            if (request.RequestUri!.AbsolutePath.EndsWith(name)) { Download = new(_binary); content = new StreamContent(Download); content.Headers.ContentLength = _binary.Length; }
             else content = new ByteArrayContent(request.RequestUri.AbsolutePath.EndsWith("latest") ? metadata : sums);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         }

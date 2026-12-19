@@ -36,7 +36,7 @@ public sealed partial class MainViewModel
     private string MediaVersion(string name) => ToolDiagnostics.FirstOrDefault(t => t.Name == name && t.Ready)?.Version ?? "não encontrado";
     private string _accessToken = "";
     public string AccessToken { get => _accessToken; set => Set(ref _accessToken, value); }
-    public string CredentialStatus => _credentials?.HasStoredToken == true ? "Token protegido pelo Windows neste perfil." : Settings.UseGitHubCli ? "Usar sessão local do GitHub CLI quando disponível." : "Informe um token com leitura de conteúdo do repositório privado.";
+    public string CredentialStatus => _credentials?.HasStoredToken == true ? "Token protegido pelo Windows neste perfil." : "Nenhum token salvo neste perfil.";
     public bool UseGitHubCli { get => Settings.UseGitHubCli; set { Settings.UseGitHubCli = value; Raise(); Raise(nameof(CredentialStatus)); Run(SaveAsync); } }
     public bool AutoCheckUpdates { get => Settings.CheckAppUpdates; set { Settings.CheckAppUpdates = value; Raise(); Run(SaveAsync); } }
     public RelayCommand CheckAppUpdateCommand { get; private set; } = null!;
@@ -76,15 +76,15 @@ public sealed partial class MainViewModel
     }
     public async Task CheckAppUpdateAsync(CancellationToken token)
     {
-        AppUpdateMessage = "Consultando releases privadas…"; _appRelease = null;
+        AppUpdateMessage = "Consultando releases públicas…"; _appRelease = null;
         var release = await new AppReleaseUpdater(Transport(true)).CheckAsync(token); _appRelease = release;
         HasAppUpdate = ToolUpdater.IsNewer(release.Version, AppVersion); AppUpdateMessage = HasAppUpdate ? $"YTMusicRush {release.Version} disponível. A atualização pausa a fila, fecha o app e reabre após instalar." : $"A versão {AppVersion} está atualizada em relação à release disponível ({release.Version})."; RefreshUpdateActions();
     }
     public async Task InstallAppUpdateAsync(CancellationToken token)
     {
-        if (_credentials is null || _queue is null || _appRelease is not { } release || !ToolUpdater.IsNewer(release.Version, AppVersion)) return;
+        if (_queue is null || _appRelease is not { } release || !ToolUpdater.IsNewer(release.Version, AppVersion)) return;
         var path = Path.Combine(_store!.DirectoryPath, "updates", release.Name); AppUpdateMessage = "Baixando o instalador e verificando SHA-256…";
-        await new AppReleaseUpdater(Transport(true)).DownloadAsync(release, path, CreateUpdateProgress(token), token);
+        await new AppReleaseUpdater(Transport(false)).DownloadAsync(release, path, CreateUpdateProgress(token), token);
         token.ThrowIfCancellationRequested();
         // Block new work before persisting the paused queue. Reversible until installer launch succeeds.
         try

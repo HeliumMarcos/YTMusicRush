@@ -131,7 +131,7 @@ Em 29/10/2026, revisão dos fluxos principais com NVDA 2026.3 portátil e Visual
 
 ## Testes e build
 
-- .NET SDK 10.0.403 e publicação self-contained para `win-x64`.
+- .NET SDK 10.0.405 e publicação self-contained para `win-x64`.
 - 35 testes aprovados: links válidos e inválidos, playlists, limites de concorrência, avanço da fila, pausa/retomada, deduplicação, reordenação, recuperação limitada de falha de URL, validação do MP3, persistência, migração e interface.
 - Testes de UI usam Avalonia Headless com Skia: a interface é efetivamente renderizada, incluindo janela, painel lateral e controles. Capturas em `docs/screenshots/` são atualizadas quando a interface muda.
 - O executável distribuído foi executado em `--verify-download` com um vídeo público curto. yt-dlp transferiu o áudio, FFmpeg converteu e ffprobe identificou MP3 antes da conclusão. O teste foi isolado da coleção do usuário.

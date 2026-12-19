@@ -8,27 +8,41 @@ using System.Text.RegularExpressions;
 namespace YTMusicRush.Core;
 
 public static class ProductVersion { public static string Current => typeof(ProductVersion).Assembly.GetName().Version!.ToString(3); }
-public sealed record ReleaseFile(string Version, string Name, Uri ApiUrl, string Sha256, long Size);
+public sealed record ReleaseFile(string Version, string Name, Uri AssetUrl, string Sha256, long Size);
 
 // Redirects are handled explicitly: credentials are sent only to api.github.com.
-public sealed class ReleaseTransport(HttpClient client, Func<CancellationToken, Task<string?>>? credential = null)
+public sealed class ReleaseTransport(HttpClient client, Func<CancellationToken, Task<string?>>? rateLimitCredential = null)
 {
     public static HttpClient CreateClient() => new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(15) };
     private static bool Allowed(Uri url) => url.Scheme == "https" && url.IsDefaultPort && string.IsNullOrEmpty(url.UserInfo) && url.Host is "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com" or "github.com";
     private async Task<HttpResponseMessage> OpenAsync(Uri initial, bool json, CancellationToken token)
     {
         var url = initial;
+        string? access = null;
         for (var hop = 0; hop < 5; hop++)
         {
             if (!Allowed(url)) throw new IOException("Origem de atualização não reconhecida.");
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.ParseAdd("YTMusicRush/" + ProductVersion.Current);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(json ? "application/vnd.github+json" : "application/octet-stream"));
-            if (url.Host == "api.github.com" && credential is not null && await credential(token) is { Length: > 0 } access) request.Headers.Authorization = new("Bearer", access);
+            if (json && url == initial && url.Host == "api.github.com" && access is not null) request.Headers.Authorization = new("Bearer", access);
             var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            var rateLimited = response.StatusCode == HttpStatusCode.TooManyRequests || response.StatusCode == HttpStatusCode.Forbidden &&
+                (response.Headers.Contains("Retry-After") || response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.Contains("0"));
+            if (rateLimited)
+            {
+                response.Dispose();
+                if (json && url == initial && url.Host == "api.github.com" && access is null && rateLimitCredential is not null &&
+                    await rateLimitCredential(token) is { Length: > 0 } fallback)
+                {
+                    access = fallback;
+                    continue;
+                }
+                throw new UnauthorizedAccessException("O GitHub atingiu o limite de consultas. Aguarde e tente novamente.");
+            }
             if (response.StatusCode is HttpStatusCode.Moved or HttpStatusCode.Redirect or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect or HttpStatusCode.SeeOther)
             { var location = response.Headers.Location; response.Dispose(); url = location is null ? throw new IOException("Redirecionamento sem destino.") : new Uri(url, location); continue; }
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) { response.Dispose(); throw new UnauthorizedAccessException("Não foi possível acessar a release. Confira a sessão do GitHub CLI ou informe um token com leitura de conteúdo do repositório privado."); }
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound) { response.Dispose(); throw new UnauthorizedAccessException("O GitHub recusou o acesso ou a release não está disponível. Confira a página de releases e tente novamente."); }
             try { response.EnsureSuccessStatusCode(); if (!Allowed(response.RequestMessage?.RequestUri ?? url)) throw new IOException("Origem de atualização não reconhecida."); return response; } catch { response.Dispose(); throw; }
         }
         throw new IOException("Redirecionamentos demais na atualização.");
@@ -45,7 +59,7 @@ public sealed class ReleaseTransport(HttpClient client, Func<CancellationToken, 
         var partial = destination + ".partial"; Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         try
         {
-            using var response = await OpenAsync(file.ApiUrl, false, token);
+            using var response = await OpenAsync(file.AssetUrl, false, token);
             if (response.Content.Headers.ContentLength is { } length && length != file.Size) throw new IOException("Tamanho anunciado divergente.");
             await using var source = await response.Content.ReadAsStreamAsync(token);
             await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
@@ -57,14 +71,15 @@ public sealed class ReleaseTransport(HttpClient client, Func<CancellationToken, 
         }
         finally { if (File.Exists(partial)) File.Delete(partial); }
     }
-    public static ReleaseFile Asset(JsonElement root, string repository, string version, string name)
+    public static ReleaseFile Asset(JsonElement root, string repository, string version, string name, bool publicDownload = false)
     {
         var asset = root.GetProperty("assets").EnumerateArray().Single(a => a.GetProperty("name").GetString() == name);
         var id = asset.GetProperty("id").GetInt64(); var api = new Uri($"https://api.github.com/repos/{repository}/releases/assets/{id}");
-        if (id <= 0 || asset.GetProperty("url").GetString() != api.AbsoluteUri || asset.GetProperty("browser_download_url").GetString() != $"https://github.com/{repository}/releases/download/{root.GetProperty("tag_name").GetString()}/{name}") throw new IOException("O arquivo não pertence à release esperada.");
+        var download = new Uri($"https://github.com/{repository}/releases/download/{root.GetProperty("tag_name").GetString()}/{name}");
+        if (id <= 0 || asset.GetProperty("url").GetString() != api.AbsoluteUri || asset.GetProperty("browser_download_url").GetString() != download.AbsoluteUri) throw new IOException("O arquivo não pertence à release esperada.");
         var digest = asset.GetProperty("digest").GetString() ?? "";
         if (!Regex.IsMatch(digest, "^sha256:[a-fA-F0-9]{64}$")) throw new IOException("A release não publicou um SHA-256 reconhecido.");
-        return new(version, name, api, digest[7..].ToLowerInvariant(), asset.GetProperty("size").GetInt64());
+        return new(version, name, publicDownload ? download : api, digest[7..].ToLowerInvariant(), asset.GetProperty("size").GetInt64());
     }
 }
 
@@ -82,9 +97,9 @@ public sealed class AppReleaseUpdater(ReleaseTransport transport)
         using var json = JsonDocument.Parse(await transport.ReadAsync(new($"https://api.github.com/repos/{Repository}/releases/latest"), true, 4_000_000, token)); var root = json.RootElement;
         var tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Regex.IsMatch(tag, "^v[0-9]+\\.[0-9]+\\.[0-9]+$") || root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) throw new IOException("Release estável não reconhecida.");
-        var version = tag[1..]; var name = $"YTMusicRush-{version}-win-x64-Setup.exe"; var file = ReleaseTransport.Asset(root, Repository, version, name);
-        var sumsFile = ReleaseTransport.Asset(root, Repository, version, "SHA256SUMS.txt");
-        var sums = await transport.ReadAsync(sumsFile.ApiUrl, false, 1_000_000, token);
+        var version = tag[1..]; var name = $"YTMusicRush-{version}-win-x64-Setup.exe"; var file = ReleaseTransport.Asset(root, Repository, version, name, publicDownload: true);
+        var sumsFile = ReleaseTransport.Asset(root, Repository, version, "SHA256SUMS.txt", publicDownload: true);
+        var sums = await transport.ReadAsync(sumsFile.AssetUrl, false, 1_000_000, token);
         if (sums.Length != sumsFile.Size || !Convert.ToHexString(SHA256.HashData(sums)).Equals(sumsFile.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Checksum da release divergente.");
         var expected = Regex.Match(Encoding.UTF8.GetString(sums), @"(?m)^([a-fA-F0-9]{64})\s+\*?" + Regex.Escape(name) + @"\r?$");
         if (!expected.Success || !expected.Groups[1].Value.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Hashes da release não correspondem.");
@@ -92,7 +107,8 @@ public sealed class AppReleaseUpdater(ReleaseTransport transport)
     }
     public Task DownloadAsync(ReleaseFile release, string destination, IProgress<double>? progress, CancellationToken token = default)
     {
-        if (release.ApiUrl.Scheme != "https" || release.ApiUrl.Host != "api.github.com" || !Regex.IsMatch(release.ApiUrl.AbsolutePath, "^/repos/HeliumMarcos/YTMusicRush/releases/assets/[0-9]+$") || release.Name != $"YTMusicRush-{release.Version}-win-x64-Setup.exe" || !Regex.IsMatch(release.Version,"^[0-9]+\\.[0-9]+\\.[0-9]+$")) throw new IOException("Pacote do aplicativo não reconhecido.");
+        if (!Regex.IsMatch(release.Version, "^[0-9]+\\.[0-9]+\\.[0-9]+$") || release.Name != $"YTMusicRush-{release.Version}-win-x64-Setup.exe" ||
+            release.AssetUrl.OriginalString != $"https://github.com/{Repository}/releases/download/v{release.Version}/{release.Name}") throw new IOException("Pacote do aplicativo não reconhecido.");
         return transport.DownloadAsync(release, destination, progress, token);
     }
 }

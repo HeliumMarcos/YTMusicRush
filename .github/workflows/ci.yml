@@ -15,13 +15,13 @@ jobs:
         shell: pwsh
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.403'
+          dotnet-version: '10.0.405'
           cache: true
           cache-dependency-path: '**/packages.lock.json'
       - run: dotnet restore app/YTMusicRush.slnx --locked-mode --configfile app/NuGet.config
       - uses: actions/setup-node@v7
         with:
-          node-version: '24.18.0'
+          node-version: '26.15.1'
           package-manager-cache: false
       - run: node --test app/extensions/tests/messages.test.mjs app/extensions/tests/diagnostics.test.mjs app/extensions/tests/local-updates.test.mjs
       - run: npm ci --prefix app/extensions --ignore-scripts
