@@ -12,6 +12,24 @@ function Get-VerifiedFile([string]$Uri, [string]$Path, [string]$ExpectedHash) {
     if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $ExpectedHash) { throw "SHA-256 divergente: $Uri" }
     Move-Item -LiteralPath $download -Destination $Path -Force
 }
+function Get-VerifiedCompilerArchive($Compiler, [string]$Path) {
+    if ((Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq $Compiler.sha256) { return }
+    $download = $Path + '.download'
+    try {
+        $pathOnMirror = ([uri]$Compiler.url).AbsolutePath
+        $mirrors = @($Compiler.url, "https://netix.dl.sourceforge.net${pathOnMirror}?viasf=1", "https://pilotfiber.dl.sourceforge.net${pathOnMirror}?viasf=1")
+        foreach ($uri in $mirrors) {
+            & curl.exe --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --max-time 90 --output $download $uri
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -eq $Compiler.sha256) {
+                Move-Item -LiteralPath $download -Destination $Path -Force
+                return
+            }
+            Write-Warning "Espelho do NSIS indisponível ou com SHA-256 divergente: $uri"
+        }
+        throw 'Não foi possível obter o compilador do NSIS com o SHA-256 esperado.'
+    }
+    finally { if (Test-Path -LiteralPath $download) { Remove-Item -LiteralPath $download } }
+}
 Get-VerifiedFile $manifest.ytDlp.url (Join-Path $toolsPath 'yt-dlp.exe') $manifest.ytDlp.sha256
 Get-VerifiedFile $manifest.node.url (Join-Path $toolsPath 'node.exe') $manifest.node.sha256
 $ffmpegPath = Join-Path $toolsPath 'ffmpeg.exe'
@@ -33,7 +51,7 @@ if ($BuildCompiler) {
     $archive = Join-Path $cachePath "nsis-$($manifest.nsis.version).zip"
     $compiler = Join-Path $cachePath "nsis-$($manifest.nsis.version)\makensis.exe"
     if (-not (Test-Path -LiteralPath $compiler)) {
-        Get-VerifiedFile $manifest.nsis.url $archive $manifest.nsis.sha256
+        Get-VerifiedCompilerArchive $manifest.nsis $archive
         Expand-Archive -LiteralPath $archive -DestinationPath $cachePath -Force
         if (-not (Test-Path -LiteralPath $compiler)) { throw 'Falha ao extrair o compilador portátil.' }
     }
