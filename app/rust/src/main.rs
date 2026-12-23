@@ -377,10 +377,23 @@ impl App {
     }
     fn action(&mut self, ids: &HashSet<String>, a: &str) {
         let mut removed = vec![];
-        for (i, j) in self.db.jobs.iter_mut().enumerate().rev() {
-            if !ids.contains(&j.id) {
+        for i in 0..self.db.jobs.len() {
+            let job = &self.db.jobs[i];
+            if !ids.contains(&job.id) {
                 continue;
             }
+            if a == "Tentar novamente" && matches!(job.status, Error | Cancelled) {
+                let mut pending = self.db.jobs.iter().filter(|x| x.status.rank() <= 2);
+                if pending.clone().count() >= 100 {
+                    self.notice = "Fila cheia. Aguarde uma vaga para tentar novamente.".into();
+                    continue;
+                }
+                if pending.any(|other| job.matches(&other.remember())) {
+                    self.notice = "Esta música já está na fila.".into();
+                    continue;
+                }
+            }
+            let j = &mut self.db.jobs[i];
             match a {
                 "Pausar" | "Cancelar" if j.status.rank() <= 2 => {
                     if let Some(s) = self.active.get(&j.id) {
@@ -398,7 +411,15 @@ impl App {
                     j.error = None;
                     j.file_path = None;
                 }
-                "Remover" if j.status.rank() > 0 => {
+                "Remover" => {
+                    if j.status.rank() == 0 {
+                        if let Some(stop) = self.active.get(&j.id) {
+                            stop.store(true, Ordering::Relaxed);
+                        }
+                        j.status = Paused;
+                        j.speed = 0.;
+                        j.eta = 0.;
+                    }
                     removed.push((i, j.clone()));
                     self.selected.remove(&j.id);
                 }
@@ -407,10 +428,9 @@ impl App {
             self.dirty = true;
         }
         if !removed.is_empty() {
-            for (i, _) in &removed {
+            for (i, _) in removed.iter().rev() {
                 self.db.jobs.remove(*i);
             }
-            removed.reverse();
             self.undo = removed;
             self.notice = "Removido da lista. Arquivos preservados.".into()
         }
@@ -687,6 +707,47 @@ mod tests {
         assert!(app.selected.contains(&id));
     }
     #[test]
+    fn retry_and_remove_running() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = App::new(
+            tmp.path().join("library.json"),
+            Library::default(),
+            &ctx,
+            true,
+        );
+        let make = || {
+            Job::new(
+                &app.db.settings,
+                "https://youtu.be/abcdefghijk".into(),
+                "Teste".into(),
+                None,
+                None,
+                0,
+            )
+        };
+        let mut a = make();
+        let mut b = make();
+        a.status = Error;
+        b.status = Error;
+        let ids = HashSet::from([a.id.clone(), b.id.clone()]);
+        app.db.jobs = vec![a, b];
+        app.action(&ids, "Tentar novamente");
+        assert_eq!(app.db.jobs[0].status, Queued);
+        assert_eq!(app.db.jobs[1].status, Error);
+        app.db.jobs[0].status = Downloading;
+        let stop = Stop::default();
+        let mut late = app.db.jobs[0].clone();
+        app.active.insert(late.id.clone(), stop.clone());
+        app.action(&ids, "Remover");
+        assert!(stop.load(Ordering::Relaxed));
+        assert_eq!(app.undo[0].1.status, Paused);
+        late.status = Completed;
+        app.tx.send(Event::Progress(Box::new(late), true)).unwrap();
+        app.receive(&ctx);
+        assert!(app.db.jobs.is_empty() && app.db.media.is_empty() && app.active.is_empty());
+    }
+    #[test]
     fn remove_one_error() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("library.json");
@@ -720,6 +781,51 @@ mod tests {
                 .iter()
                 .any(|j| j.status == Error)
         );
+    }
+    #[test]
+    fn playlist_omits_unavailable_and_preserves_track_numbers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = App::new(
+            tmp.path().join("library.json"),
+            Library::default(),
+            &ctx,
+            true,
+        );
+        let link = parse("https://youtu.be/abcdefghijk?list=RDabcdefghijk").unwrap();
+        let entries = json!({"title":"Teste","entries":[
+            {"id":"abcdefghijk","title":"Primeira"},
+            {"id":"abcdefghij1","title":"[Deleted video]"},
+            {"id":"abcdefghij2","availability":"private"},
+            null,
+            {"id":"abcdefghij3","title":"Última"}
+        ]});
+        app.dialog = Some(Dialog::Inspect("atual".into(), Stop::default()));
+        app.tx
+            .send(Event::Inspected(
+                "anterior".into(),
+                link.clone(),
+                Err("Cancelada".into()),
+            ))
+            .unwrap();
+        app.tx
+            .send(Event::Inspected("atual".into(), link, Ok(entries)))
+            .unwrap();
+        app.receive(&ctx);
+        let Some(Dialog::Tracks(_, title, tracks, unavailable)) = app.dialog else {
+            panic!("Sem seleção")
+        };
+        assert_eq!(title, "Teste");
+        assert_eq!(unavailable, 3);
+        assert_eq!(
+            tracks
+                .iter()
+                .filter(|t| t.3)
+                .map(|t| t.0)
+                .collect::<Vec<_>>(),
+            vec![1, 5]
+        );
+        assert!(app.db.jobs.is_empty());
     }
     #[test]
     fn read_only_legacy() {

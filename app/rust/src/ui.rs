@@ -764,7 +764,7 @@ impl App {
                                         ui.set_width((w - 350.).max(100.));
                                         ui.spacing_mut().item_spacing.y = 1.;
                                         ui.add_space(
-                                            if j.status.rank() == 0 || j.error.is_some() {
+                                            if j.status.rank() == 0 || j.status == Paused || j.error.is_some() {
                                                 3.
                                             } else {
                                                 10.
@@ -783,26 +783,32 @@ impl App {
                                                 format!("{}k", j.quality)
                                             }
                                         );
-                                        ui.add(Label::new(Text::new(meta).small()).truncate());
+                                        let meta = if let Some(seconds) = j.other.get("duration").and_then(Value::as_f64) {
+                                            let n = seconds as u64;
+                                            let duration = if n >= 3600 {format!("{}:{:02}:{:02}", n/3600,n/60%60,n%60)} else {format!("{}:{:02}",n/60,n%60)};
+                                            format!("{meta}  •  {duration}")
+                                        } else {meta};
+                                        ui.add(Label::new(Text::new(&meta).small()).truncate()).on_hover_text(meta);
                                         if let Some(e) = &j.error {
                                             ui.add(
                                                 Label::new(Text::new(e).small().color(accent))
                                                     .truncate(),
                                             )
                                             .on_hover_text(e);
-                                        } else if j.status.rank() == 0 {
+                                        } else if j.status.rank() == 0 || j.status == Paused {
                                             ui.add(
                                                 egui::ProgressBar::new(j.progress as f32 / 100.)
                                                     .desired_height(5.)
                                                     .fill(BLUE)
-                                                    .animate(j.progress == 0.),
+                                                    .animate(j.progress == 0. && j.status != Paused),
                                             );
-                                            ui.small(format!(
-                                                "{:.1} MB/s   •   {:.0}%   •   {:.0} s",
-                                                j.speed / 1e6,
-                                                j.progress,
-                                                j.eta
-                                            ));
+                                            let detail = if j.status == Paused {
+                                                format!("Pausado   •   {:.0}%", j.progress)
+                                            } else {
+                                                let eta = if j.eta > 0. { format!("{:.0} s", j.eta) } else { "Calculando…".into() };
+                                                format!("{:.1} MB/s   •   {:.0}%   •   {eta}", j.speed / 1e6, j.progress)
+                                            };
+                                            ui.add(Label::new(Text::new(&detail).small()).truncate()).on_hover_text(detail);
                                         }
                                     },
                                 );
@@ -830,6 +836,10 @@ impl App {
                                             && ui.button("Abrir arquivo").clicked()
                                         {
                                             let _ = open::that_detached(p);
+                                            ui.close_menu()
+                                        }
+                                        if j.status.rank() <= 1 && ui.button("Remover da fila").clicked() {
+                                            action = Some((j.id.clone(), "Remover"));
                                             ui.close_menu()
                                         }
                                         if j.status == Queued
@@ -1367,7 +1377,7 @@ fn action_button(ui: &mut Ui, label: &str, remove: bool, width: f32) -> bool {
     let icon = match label {
         "Colar link" => "\u{e77f}",
         "Remover" => "\u{e74d}",
-        "Abrir pasta" => "\u{e838}",
+        "Abrir pasta" => "\u{e8b7}",
         "Pausar" => "\u{e769}",
         "Retomar" => "\u{e768}",
         _ => "",

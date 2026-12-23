@@ -116,7 +116,9 @@ pub fn run(
         if !status.success() {
             anyhow::bail!(
                 "{}",
-                if msg.contains("Sign in") {
+                if msg.contains("confirm your age") || msg.contains("age-restricted") {
+                    "O YouTube exige confirmação de idade. Confira o vídeo no navegador."
+                } else if msg.contains("Sign in") {
                     "O YouTube exige autenticação. Abra o vídeo no navegador."
                 } else if msg.is_empty() {
                     "A ferramenta foi interrompida."
@@ -372,6 +374,68 @@ pub fn download(j: &mut Job, stop: &Stop, mut report: impl FnMut(&Job) + Send) -
     j.status = Completed;
     j.progress = 100.;
     let _ = std::fs::remove_dir(tmp);
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "explicit live interruption test with an authorized URL"]
+fn live_resume() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let settings = crate::store::Settings {
+        destination: root.path().into(),
+        audio_format: "mp3".into(),
+        embed_cover: false,
+        ..Default::default()
+    };
+    let mut job = Job::new(
+        &settings,
+        std::env::var("YTMR_TEST_URL")?,
+        "Teste".into(),
+        None,
+        None,
+        0,
+    );
+    let tmp = job.destination.join(".ytmusicrush").join(&job.id);
+    std::fs::create_dir_all(&tmp)?;
+    let mut limited = strings(&["--limit-rate", "48K"]);
+    limited.extend(args(&job, &tmp)?);
+    let stop = Stop::default();
+    let interrupted = run(&tools().join("yt-dlp.exe"), &limited, &stop, 120, |line| {
+        if let Some(p) = line
+            .strip_prefix('P')
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            && p[0].as_u64().unwrap_or(0) >= 131072
+        {
+            stop.store(true, Ordering::Relaxed)
+        }
+    });
+    ensure!(
+        stop.load(Ordering::Relaxed) && interrupted.is_err(),
+        "Não interrompeu o download"
+    );
+    let part = tmp
+        .read_dir()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "part"))
+        .context("Sem parcial")?;
+    let size = part.metadata()?.len();
+    ensure!(size > 0, "Parcial vazio");
+    println!("Interrompido com {size} bytes");
+    let mut first_progress = None;
+    download(&mut job, &Stop::default(), |j| {
+        if j.status == Downloading && j.progress > 0. {
+            first_progress.get_or_insert(j.progress);
+        }
+    })?;
+    println!("Primeiro progresso ao retomar: {first_progress:?}%");
+    assert_eq!(job.status, Completed);
+    assert!(!part.exists());
+    println!(
+        "MP3 verificado com {} bytes",
+        job.file_path.unwrap().metadata()?.len()
+    );
     Ok(())
 }
 
