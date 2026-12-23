@@ -40,6 +40,23 @@ function Wait-Desktop {
     Get-Process YTMusicRush -ErrorAction SilentlyContinue | Format-List Id,MainWindowTitle,Path | Out-Host
     throw 'Janela indisponível'
 }
+function Assert-Bridge {
+    $info=[Diagnostics.ProcessStartInfo]::new("$dir\YTMusicRush.Bridge.exe","chrome-extension://fdjdjedbnfebocdbjfkpildhcmcobmjc/")
+    $info.CreateNoWindow=$true
+    $info.RedirectStandardOutput=$true
+    $info.RedirectStandardInput=$true
+    $client=[Diagnostics.Process]::Start($info)
+    $body=[Text.Encoding]::UTF8.GetBytes((@{action='show';requestId=[guid]::NewGuid().ToString()}|ConvertTo-Json -Compress))
+    $writer=[IO.BinaryWriter]::new($client.StandardInput.BaseStream)
+    $writer.Write($body.Length)
+    $writer.Write($body)
+    $writer.Flush()
+    if (!$client.WaitForExit(35000)){throw 'Timeout do conector'}
+    $reader=[IO.BinaryReader]::new($client.StandardOutput.BaseStream)
+    $reply=[Text.Encoding]::UTF8.GetString($reader.ReadBytes($reader.ReadInt32())) | ConvertFrom-Json
+    if (!$reply.ok){throw "A janela não confirmou o pedido. $($reply.message)"}
+    Write-Host "Conector → aplicativo OK. $($reply.message)"
+}
 function Assert-Library {
     $db=Get-Content $library -Raw|ConvertFrom-Json
     if ($db.settings.quality -ne 256 -or $db.settings.profiles[0].name -ne 'Viagem' -or $db.settings.destination -ne $dest -or $db.settings.theme -ne 'light' -or ($db.jobOrder -join ',') -ne ($ids -join ',') -or ($db.pendingJobs.status -join ',') -ne 'paused,error' -or $db.historyJobs[0].status -ne 'completed' -or (Get-FileHash $file).Hash -ne $hash){throw 'Dados alterados'}
@@ -54,11 +71,13 @@ Install-PackageVersion $new '2.0.0'
 if (!$before.HasExited){throw 'Processo antigo permanece aberto'}
 Assert-Library
 $after=Wait-Desktop
+Assert-Bridge
 if (!(Test-Path "$data\library.pre-rust.json")){throw 'Backup ausente'}
 Write-Host "Reabertura automática OK $($before.Id) -> $($after.Id)"
 if ($Candidate){
     Install-PackageVersion $Candidate '2.0.1'
     $after=Wait-Desktop
+Assert-Bridge
     Assert-Library
 }
 if (!$after.CloseMainWindow() -or !$after.WaitForExit(20000)){throw 'Encerramento não confirmado'}
