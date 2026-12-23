@@ -783,6 +783,38 @@ mod tests {
         );
     }
     #[test]
+    #[ignore = "reads a live playlist without downloading its tracks"]
+    fn live_playlist() -> anyhow::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let ctx = egui::Context::default();
+        let mut app = App::new(
+            tmp.path().join("library.json"),
+            Library::default(),
+            &ctx,
+            true,
+        );
+        let link = parse(&std::env::var("YTMR_PLAYLIST_URL")?)
+            .filter(|l| l.list.is_some())
+            .ok_or_else(|| anyhow::anyhow!("Playlist inválida"))?;
+        let source = engine::inspect(&link.url, true, &Stop::default())?;
+        let entries = source["entries"]
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("Sem faixas"))?
+            .len();
+        app.dialog = Some(Dialog::Inspect("live".into(), Stop::default()));
+        app.tx
+            .send(Event::Inspected("live".into(), link, Ok(source)))
+            .unwrap();
+        app.receive(&ctx);
+        let Some(Dialog::Tracks(_, _, tracks, unavailable)) = app.dialog else {
+            anyhow::bail!("{}", app.notice)
+        };
+        println!("Disponíveis {} • omitidas {unavailable}", tracks.len());
+        assert_eq!(tracks.len() + unavailable, entries.min(100));
+        assert!(app.db.jobs.is_empty());
+        Ok(())
+    }
+    #[test]
     fn playlist_omits_unavailable_and_preserves_track_numbers() {
         let tmp = tempfile::tempdir().unwrap();
         let ctx = egui::Context::default();

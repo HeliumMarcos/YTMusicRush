@@ -35,6 +35,23 @@ impl Kind {
         tools().join(format!("{self:?}-rollback"))
     }
 }
+
+#[cfg(test)]
+#[test]
+#[ignore = "queries public GitHub releases and local tool versions without installing"]
+fn public_updates() -> Result<()> {
+    for kind in [App, Engine, Media] {
+        let repo = kind.repo();
+        let local = if kind == App {
+            VERSION.to_owned()
+        } else {
+            installed(kind.files()[0])?
+        };
+        let available = check(kind, None)?.map(|r| r.version);
+        println!("{repo} • {local} • atualização disponível {available:?}");
+    }
+    Ok(())
+}
 #[derive(Clone)]
 pub struct Release {
     pub kind: Kind,

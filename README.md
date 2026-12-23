@@ -7,7 +7,7 @@
   <p><a href="https://github.com/HeliumMarcos/YTMusicRush/releases"><strong>Baixar instalador</strong></a> · <a href="#primeiros-passos">Primeiros passos</a> · <a href="#documentação">Documentação</a></p>
 </div>
 
-> **2.0.0 em pré-lançamento.** O desktop e o conector foram reescritos em Rust. A versão estável de referência continua sendo a [1.3.14](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.14). As imagens e guias da série 1.x documentam o comportamento de origem. Consulte as [diferenças e os testes da 2.0](docs/RUST.md) antes de instalar.
+> **[2.0.1 em pré-lançamento](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v2.0.1).** O desktop e o conector foram reescritos em Rust. A versão estável de referência continua sendo a [1.3.14](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.14). As imagens e guias da série 1.x documentam o comportamento de origem. Consulte as [diferenças e os testes da 2.0](docs/RUST.md) antes de instalar.
 
 <details>
 <summary>Ver a interface do aplicativo</summary>
