@@ -70,23 +70,31 @@ function Assert-Library {
     Write-Host 'Perfil, destino, ordem, pausa, falha, histórico e arquivo preservados'
 }
 $old=Get-SetupFile '1.3.14' '3bd33d317a308976fc732091a67f58084dfbbb857b45e4ca978b828ac5d1db3f'
-$new=Get-SetupFile '2.0.0' '6d1313e7b671cc0466a7e5f961ba6cacc504c004bb237dfa04d04b6bfe7fe553'
+$version='2.0.1'
+$new=$Candidate
+if (!$Candidate) {
+    $version='2.0.0'
+    $new=Get-SetupFile '2.0.0' '6d1313e7b671cc0466a7e5f961ba6cacc504c004bb237dfa04d04b6bfe7fe553'
+    # The 2.0.0 renderer requires OpenGL 2.0. The hosted Windows VM only exposes 1.1.
+    $archive="$env:RUNNER_TEMP\mesa.7z"
+    curl.exe -fsSL --retry 3 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z' -o $archive
+    if ($LASTEXITCODE -or (Get-FileHash $archive).Hash -ne 'c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08'){throw 'SHA-256 Mesa'}
+}
 Install-PackageVersion $old '1.3.14'
 Start-Process $exe -WindowStyle Hidden
 $before=Wait-Desktop
-Install-PackageVersion $new '2.0.0'
+if (!$Candidate) {
+    7z e $archive 'x64/*.dll' "-o$dir" -aos
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path "$dir\opengl32.dll")){throw 'Mesa ausente'}
+    Write-Host 'Suporte OpenGL de software somente na VM para 2.0.0'
+}
+Install-PackageVersion $new $version
 if (!$before.HasExited){throw 'Processo antigo permanece aberto'}
 Assert-Library
 $after=Wait-Desktop
 Assert-Bridge
 if (!(Test-Path "$data\library.pre-rust.json")){throw 'Backup ausente'}
 Write-Host "Reabertura automática OK $($before.Id) -> $($after.Id)"
-if ($Candidate){
-    Install-PackageVersion $Candidate '2.0.1'
-    $after=Wait-Desktop
-Assert-Bridge
-    Assert-Library
-}
 if (!$after.CloseMainWindow() -or !$after.WaitForExit(20000)){throw 'Encerramento não confirmado'}
 Assert-Library
 Install-PackageVersion $old '1.3.14'
