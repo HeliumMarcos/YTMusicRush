@@ -41,6 +41,13 @@ function Wait-Desktop {
     throw 'Janela indisponível'
 }
 function Assert-Bridge {
+    Add-Type -AssemblyName UIAutomationClient
+    $window=[System.Windows.Automation.AutomationElement]::FromHandle($after.MainWindowHandle)
+    Write-Host "Classe da janela $($window.Current.ClassName)"
+    if ($window.Current.ClassName -eq '#32770') {
+        $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {Write-Host $_.Current.Name}
+        throw 'Erro ao iniciar o desktop'
+    }
     $info=[Diagnostics.ProcessStartInfo]::new("$dir\YTMusicRush.Bridge.exe","chrome-extension://fdjdjedbnfebocdbjfkpildhcmcobmjc/")
     $info.CreateNoWindow=$true
     $info.RedirectStandardOutput=$true
