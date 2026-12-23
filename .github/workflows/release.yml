@@ -4,7 +4,15 @@ on:
 permissions:
   contents: read
 jobs:
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./app/distribution/scripts/verify-upgrade.ps1
   package:
+    if: false
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
