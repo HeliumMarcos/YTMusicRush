@@ -43,7 +43,7 @@ pub struct Release {
     hash: String,
     size: u64,
 }
-fn get(url: &str) -> Result<ureq::Response> {
+fn get(url: &str, auth: Option<(&Path, bool)>) -> Result<ureq::Response> {
     let mut next = url.to_owned();
     let agent = ureq::AgentBuilder::new()
         .redirects(0)
@@ -66,7 +66,28 @@ fn get(url: &str) -> Result<ureq::Response> {
                 ),
             "Origem inválida"
         );
-        let r = agent.get(&next).set("User-Agent", "YTMusicRush").call()?;
+        let request = agent.get(&next).set("User-Agent", "YTMusicRush");
+        let r = match request.clone().call() {
+            Err(ureq::Error::Status(code, response))
+                if (code == 429
+                    || (code == 403 && response.header("X-RateLimit-Remaining") == Some("0")))
+                    && next == url
+                    && u.host_str() == Some("api.github.com")
+                    && auth.is_some() =>
+            {
+                let (path, cli) = auth.unwrap();
+                let token = crate::credentials::load(path, cli)?;
+                request
+                    .set("Authorization", &format!("Bearer {token}"))
+                    .call()
+                    .map_err(|_| {
+                        anyhow::anyhow!(
+                            "Não foi possível consultar o GitHub com a credencial local."
+                        )
+                    })?
+            }
+            other => other?,
+        };
         if r.status() == 200 {
             return Ok(r);
         }
@@ -109,12 +130,13 @@ pub fn installed(name: &str) -> Result<String> {
         .unwrap()
         .to_owned())
 }
-pub fn check(kind: Kind) -> Result<Option<Release>> {
+pub fn check(kind: Kind, auth: Option<(&Path, bool)>) -> Result<Option<Release>> {
     let repo = kind.repo();
     let v: Value = serde_json::from_reader(
-        get(&format!(
-            "https://api.github.com/repos/{repo}/releases/latest"
-        ))?
+        get(
+            &format!("https://api.github.com/repos/{repo}/releases/latest"),
+            auth,
+        )?
         .into_reader()
         .take(4_000_000),
     )?;
@@ -171,17 +193,21 @@ fn hash(path: &Path) -> Result<String> {
     Ok(format!("{:x}", h.finalize()))
 }
 pub fn restore(kind: Kind) -> Result<()> {
-    let dir = kind.backup();
+    restore_at(kind, &tools())
+}
+fn restore_at(kind: Kind, root: &Path) -> Result<()> {
+    let dir = root.join(format!("{kind:?}-rollback"));
     for name in kind.files() {
         ensure!(
             hash(&dir.join(name))? == fs::read_to_string(dir.join(format!("{name}.sha256")))?,
             "Backup inválido"
         )
     }
+    fs::write(dir.join("pending"), "1")?;
     for name in kind.files() {
-        let tmp = tools().join(format!("{name}.restore"));
+        let tmp = root.join(format!("{name}.restore"));
         fs::copy(dir.join(name), &tmp)?;
-        fs::rename(tmp, tools().join(name))?;
+        fs::rename(tmp, root.join(name))?;
     }
     let journal = dir.join("pending");
     if journal.exists() {
@@ -203,7 +229,10 @@ pub fn apply(r: &Release) -> Result<String> {
     let payload = stage.path().join("download");
     {
         let mut f = fs::File::create(&payload)?;
-        let n = std::io::copy(&mut get(&r.url)?.into_reader().take(r.size + 1), &mut f)?;
+        let n = std::io::copy(
+            &mut get(&r.url, None)?.into_reader().take(r.size + 1),
+            &mut f,
+        )?;
         f.flush()?;
         ensure!(n == r.size, "Arquivo incompleto");
     }
@@ -271,4 +300,32 @@ pub fn apply(r: &Release) -> Result<String> {
     }
     fs::remove_file(backup.join("pending"))?;
     Ok(format!("Atualizado para {}", r.version))
+}
+#[test]
+fn interrupted_media_transaction() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("Media-rollback");
+    fs::create_dir(&dir).unwrap();
+    for name in Media.files() {
+        fs::write(dir.join(name), name).unwrap();
+        fs::write(
+            dir.join(format!("{name}.sha256")),
+            hash(&dir.join(name)).unwrap(),
+        )
+        .unwrap();
+        fs::write(root.path().join(name), "new").unwrap();
+    }
+    fs::write(dir.join("pending"), "1").unwrap();
+    fs::write(dir.join("ffprobe.exe"), "corrupt").unwrap();
+    assert!(restore_at(Media, root.path()).is_err());
+    assert_eq!(
+        fs::read_to_string(root.path().join("ffmpeg.exe")).unwrap(),
+        "new"
+    );
+    fs::write(dir.join("ffprobe.exe"), "ffprobe.exe").unwrap();
+    restore_at(Media, root.path()).unwrap();
+    assert!(!dir.join("pending").exists());
+    for name in Media.files() {
+        assert_eq!(fs::read_to_string(root.path().join(name)).unwrap(), *name);
+    }
 }

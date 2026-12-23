@@ -1,6 +1,8 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
+mod credentials;
 mod engine;
 mod ipc;
+mod native;
 mod store;
 mod ui;
 mod updates;
@@ -24,6 +26,7 @@ enum Event {
     Progress(Box<Job>, bool),
     Browser(Value, tokio::sync::oneshot::Sender<Value>),
     Notice(String),
+    Dropped(String),
     Inspected(String, Link, Result<Value, String>),
     Checked(Result<Option<Release>, String>),
     Maintained(String),
@@ -32,7 +35,7 @@ enum Dialog {
     Settings,
     Choice(Link),
     Inspect(String, Stop),
-    Tracks(Link, String, Vec<(usize, String, String, bool)>),
+    Tracks(Link, String, Vec<(usize, String, String, bool)>, usize),
     Update(Release),
 }
 struct App {
@@ -55,8 +58,11 @@ struct App {
     dialog: Option<Dialog>,
     maintenance: bool,
     profile: String,
+    token: String,
+    draft: Option<store::Settings>,
     isolated: bool,
-    clipboard: String,
+    desktop: Option<native::Desktop>,
+    pasted: bool,
     release: Option<Release>,
 }
 impl App {
@@ -85,8 +91,11 @@ impl App {
             dialog: None,
             maintenance: false,
             profile: String::new(),
+            token: String::new(),
+            draft: None,
             isolated,
-            clipboard: String::new(),
+            desktop: None,
+            pasted: false,
             release: None,
         };
         if !isolated && app.db.settings.check_app_updates {
@@ -103,8 +112,20 @@ impl App {
         });
     }
     fn check(&self, ctx: &egui::Context, k: Kind) {
+        let path = self.path.with_file_name("github-access.bin");
+        let cli = self
+            .db
+            .settings
+            .extra
+            .get("useGitHubCli")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let isolated = self.isolated;
         self.work(ctx, move || {
-            Event::Checked(updates::check(k).map_err(|e| e.to_string()))
+            Event::Checked(
+                updates::check(k, (!isolated).then_some((path.as_path(), cli)))
+                    .map_err(|e| e.to_string()),
+            )
         })
     }
     fn persist(&mut self) -> bool {
@@ -166,6 +187,13 @@ impl App {
         while let Ok(event) = self.rx.try_recv() {
             match event {
                 Event::Notice(s) => self.notice = s,
+                Event::Dropped(text) => {
+                    if self.dialog.is_none() && !self.maintenance {
+                        self.url = text;
+                        self.pasted = true;
+                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                    }
+                }
                 Event::Browser(req, reply) => {
                     ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(ViewportCommand::Focus);
@@ -208,6 +236,9 @@ impl App {
                                 && !self.isolated
                                 && !ctx.input(|i| i.focused)
                             {
+                                if let Some(win) = &mut self.desktop {
+                                    win.notify(ctx, &job.title, job.status == Error);
+                                }
                                 ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(
                                     egui::UserAttentionType::Informational,
                                 ));
@@ -240,6 +271,10 @@ impl App {
                                     let id = x["id"].as_str()?;
                                     if id.len() != 11
                                         || matches!(
+                                            x["title"].as_str(),
+                                            Some("[Deleted video]" | "[Private video]")
+                                        )
+                                        || matches!(
                                             x["availability"].as_str(),
                                             Some("private" | "premium_only" | "subscriber_only")
                                         )
@@ -258,7 +293,8 @@ impl App {
                             if tracks.is_empty() {
                                 self.notice = "Nenhuma faixa disponível.".into()
                             } else {
-                                self.dialog = Some(Dialog::Tracks(l, title, tracks))
+                                let unavailable = entries.len().min(100) - tracks.len();
+                                self.dialog = Some(Dialog::Tracks(l, title, tracks, unavailable))
                             }
                         }
                         Err(e) => self.notice = e,
@@ -321,6 +357,23 @@ impl App {
                 Event::Progress(Box::new(job), true)
             })
         }
+    }
+    fn reorder(&mut self, from: &str, to: &str) {
+        let position = |id: &str| self.db.jobs.iter().position(|j| j.id == id);
+        let (Some(a), Some(b)) = (position(from), position(to)) else {
+            return;
+        };
+        if a == b
+            || self.db.jobs[a].status != self.db.jobs[b].status
+            || !matches!(self.db.jobs[a].status, Queued | Paused)
+        {
+            return;
+        }
+        let job = self.db.jobs.remove(a);
+        self.db.jobs.insert(b, job);
+        self.order = 0;
+        self.dirty = true;
+        self.persist();
     }
     fn action(&mut self, ids: &HashSet<String>, a: &str) {
         let mut removed = vec![];
@@ -471,6 +524,9 @@ impl eframe::App for App {
             ctx.request_repaint();
             return;
         }
+        if let Some(win) = &mut self.desktop {
+            win.tick(ctx);
+        }
         self.receive(ctx);
         if ctx.input(|i| i.viewport().close_requested()) {
             if self.maintenance {
@@ -493,7 +549,7 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_secs(2));
         }
     }
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self) {
         self.shutdown()
     }
 }
@@ -560,7 +616,9 @@ fn start() -> anyhow::Result<()> {
         Box::new(move |cc| {
             ui::fonts(&cc.egui_ctx);
             egui_extras::install_image_loaders(&cc.egui_ctx);
-            Ok(Box::new(App::new(path, db, &cc.egui_ctx, isolated)))
+            let mut app = App::new(path, db, &cc.egui_ctx, isolated);
+            app.desktop = native::Desktop::attach(cc, app.tx.clone());
+            Ok(Box::new(app))
         }),
     )
     .map_err(|e| anyhow::anyhow!("{e}"))
@@ -601,6 +659,32 @@ mod tests {
         assert_eq!(app.db.jobs.len(), 1);
         assert!(matches!(app.dialog, Some(Dialog::Choice(_))));
         assert_eq!(Library::load(&path).unwrap().jobs[0].status, Paused);
+    }
+    #[test]
+    fn reorder_preserves_identity_and_disk_order() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("library.json");
+        let mut app = App::new(
+            path.clone(),
+            Library::default(),
+            &egui::Context::default(),
+            true,
+        );
+        for i in 0..3 {
+            app.enqueue(
+                format!("https://youtu.be/abcdefghij{i}"),
+                format!("{i}"),
+                None,
+                None,
+                0,
+            )
+            .unwrap()
+        }
+        let id = app.db.jobs[0].id.clone();
+        app.selected.insert(id.clone());
+        app.reorder(&id, &app.db.jobs[2].id.clone());
+        assert_eq!(Library::load(&path).unwrap().jobs[2].id, id);
+        assert!(app.selected.contains(&id));
     }
     #[test]
     fn remove_one_error() {

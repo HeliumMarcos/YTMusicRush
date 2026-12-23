@@ -431,3 +431,37 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[test]
+#[ignore = "explicit live YouTube test with an authorized URL"]
+fn live_youtube() -> Result<()> {
+    use crate::store::Settings;
+    let url = std::env::var("YTMR_TEST_URL")?;
+    let link = parse(&url).and_then(|l| l.video).context("URL inválida")?;
+    let root = tempfile::tempdir()?;
+    for format in ["mp3", "m4a", "opus"] {
+        let settings = Settings {
+            destination: root.path().into(),
+            audio_format: format.into(),
+            ..Default::default()
+        };
+        let mut job = Job::new(&settings, link.clone(), "Teste".into(), None, None, 0);
+        let mut last = job.status;
+        download(&mut job, &Stop::default(), |j| {
+            if j.status != last {
+                last = j.status;
+                println!("{format} {last:?}");
+            }
+        })?;
+        assert_eq!(job.status, Completed);
+        let file = job.file_path.unwrap();
+        let bytes = file.metadata()?.len();
+        ensure!(bytes > 0, "Áudio vazio");
+        println!(
+            "{format} {bytes} bytes, {:?}",
+            job.other.get("metadataSummary")
+        );
+    }
+    Ok(())
+}

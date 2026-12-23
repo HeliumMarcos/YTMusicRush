@@ -12,7 +12,6 @@ jobs:
       - shell: pwsh
         run: ./app/distribution/scripts/verify-upgrade.ps1
   package:
-    if: false
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -49,3 +48,18 @@ jobs:
         with:
           name: YTMusicRush-Windows-Installer
           path: artifacts/release/*
+  candidate:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download $env:GITHUB_RUN_ID --name YTMusicRush-Windows-Installer -D artifacts/release
+      - shell: pwsh
+        run: ./app/distribution/scripts/verify-upgrade.ps1 -Candidate (Get-Item artifacts/release/*-Setup.exe).FullName

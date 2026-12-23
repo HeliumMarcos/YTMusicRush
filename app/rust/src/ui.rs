@@ -148,28 +148,6 @@ impl App {
     }
     pub fn render(&mut self, ctx: &egui::Context) {
         self.theme(ctx);
-        if self.dialog.is_none() && !self.maintenance {
-            let dropped = ctx.input(|i| i.raw.dropped_files.first().cloned());
-            if let Some(f) = dropped
-                && let Some(b) = f.bytes
-            {
-                self.url = String::from_utf8_lossy(&b).into()
-            }
-            if self.db.settings.auto_paste
-                && !self.isolated
-                && ctx.input(|i| {
-                    i.events
-                        .iter()
-                        .any(|e| matches!(e, egui::Event::WindowFocused(true)))
-                })
-            {
-                let text = clipboard();
-                if text != self.clipboard && self.url.is_empty() && parse(&text).is_some() {
-                    self.url = text.clone()
-                }
-                self.clipboard = text;
-            }
-        }
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
@@ -267,7 +245,7 @@ impl App {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 3.;
                         ui.label(bold("O próximo play começa com um link.", 16.));
-                        ui.small("Cole o link do YouTube ou use o botão Colar link.");
+                        ui.small("Cole o link do YouTube ou arraste e solte aqui.");
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -318,7 +296,7 @@ impl App {
                 if !compact {
                     ui.add_space(7.)
                 }
-                let mut send = false;
+                let mut send = std::mem::take(&mut self.pasted) && self.db.settings.auto_paste;
                 ui.allocate_ui_with_layout(
                     vec2(ui.available_width(), 28.),
                     if stack {
@@ -356,11 +334,18 @@ impl App {
                                             .font(egui::FontId::proportional(13.))
                                             .frame(false),
                                     );
-                                    send = edit.lost_focus()
+                                    send |= edit.changed()
+                                        && self.db.settings.auto_paste
+                                        && ui.input(|i| {
+                                            i.events
+                                                .iter()
+                                                .any(|e| matches!(e, egui::Event::Paste(_)))
+                                        });
+                                    send |= edit.lost_focus()
                                         && ui.input(|i| i.key_pressed(egui::Key::Enter));
                                     if action_button(ui, "Colar link", false, 88.) {
                                         self.url = clipboard();
-                                        self.clipboard = self.url.clone();
+                                        send |= self.db.settings.auto_paste;
                                     }
                                 });
                             });
@@ -682,6 +667,7 @@ impl App {
         }
         let mut action = None;
         let mut shift = None;
+        let mut movement = None;
         ScrollArea::vertical()
             .auto_shrink([false, false])
             .show_rows(ui, 82., indices.len(), |ui, range| {
@@ -716,7 +702,7 @@ impl App {
                         }
                         _ => ui.visuals().text_color(),
                     };
-                    ui.push_id(&j.id, |ui| {
+                    let card=ui.push_id(&j.id, |ui| {
                         panel(ui).inner_margin(9).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.set_height(62.);
@@ -733,13 +719,13 @@ impl App {
                                             self.selected.remove(&j.id);
                                         }
                                     }
-                                } else if ui
-                                    .add(egui::Label::new("\u{e700}").sense(egui::Sense::click()))
-                                    .on_hover_text("Mover para o início")
-                                    .clicked()
-                                    && j.status == Queued
-                                {
-                                    shift = Some(i)
+                                } else {
+                                    let movable=matches!(j.status,Queued|Paused);
+                                    let grip=ui.add_enabled(movable,Button::new("\u{e700}").frame(false).sense(egui::Sense::click_and_drag()))
+                                        .on_hover_cursor(egui::CursorIcon::Grab)
+                                        .on_hover_text(format!("Arraste para reordenar ou clique para priorizar {}",j.title));
+                                    if movable {grip.dnd_set_drag_payload(j.id.clone());}
+                                    if grip.clicked(){shift=Some(i)}
                                 }
                                 if ui.available_width() > 500. {
                                     let img =
@@ -822,6 +808,7 @@ impl App {
                                 );
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     ui.menu_button("•••", |ui| {
+                                        if let Some(err)=&j.error && err.contains("autenticação"){ui.label("Confira o vídeo no YouTube. A sessão do Chrome não é compartilhada.");}
                                         if ui.button("Copiar link").clicked() {
                                             ui.ctx().copy_text(j.url.clone());
                                             ui.close_menu()
@@ -939,9 +926,16 @@ impl App {
                                 });
                             });
                         });
-                    });
+                    }).response;
+                    if matches!(j.status,Queued|Paused) && card.dnd_hover_payload::<String>().is_some(){
+                        ui.painter().rect_stroke(card.rect,14,Stroke::new(2_f32,BLUE),egui::StrokeKind::Inside);
+                        if let Some(source)=card.dnd_release_payload::<String>(){movement=Some((source,j.id.clone()));}
+                    }
                 }
             });
+        if let Some((from, to)) = movement {
+            self.reorder(&from, &to)
+        }
         if let Some((id, a)) = action {
             self.action(&HashSet::from([id]), a)
         }
@@ -1015,8 +1009,11 @@ impl App {
                         ui.heading("Analisando link…");
                     });
                 }
-                Dialog::Tracks(l, title, tracks) => {
+                Dialog::Tracks(l, title, tracks, unavailable) => {
                     ui.heading(title.as_str());
+                    if *unavailable > 0 {
+                        ui.small(format!("{unavailable} faixa(s) indisponíveis omitidas."));
+                    }
                     let count = tracks.iter().filter(|t| t.3).count();
                     ui.horizontal(|ui| {
                         ui.label(format!("{count} de {} disponíveis", tracks.len()));
@@ -1082,13 +1079,21 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.label(bold("Do seu jeito.", 22.));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if primary(ui, "Concluir") {
+                            if primary(ui, "Salvar") {
+                                if let Some(draft) = self.draft.take() {
+                                    self.db.settings = draft;
+                                    self.dirty = true;
+                                }
+                                close = true
+                            }
+                            if ui.button("Cancelar").clicked() {
                                 close = true
                             }
                         });
                     });
+                    ui.small("Pequenos ajustes, a sua experiência.");
                     ScrollArea::vertical()
-                        .max_height(ctx.screen_rect().height() - 155.)
+                        .max_height(ctx.screen_rect().height() - 171.)
                         .show(ui, |ui| self.settings(ui));
                     ui.add(Label::new(&self.notice).truncate());
                 }
@@ -1109,7 +1114,8 @@ impl App {
                 s.store(true, Ordering::Relaxed)
             }
             if matches!(d, Dialog::Settings) {
-                self.dirty = true;
+                self.draft = None;
+                self.token.clear();
                 self.persist();
             } else {
                 self.url.clear()
@@ -1119,8 +1125,8 @@ impl App {
         }
     }
     fn settings(&mut self, ui: &mut Ui) {
-        let s = &mut self.db.settings;
-        ui.strong("Pasta de músicas");
+        let s = self.draft.get_or_insert_with(|| self.db.settings.clone());
+        ui.label(bold("Um lugar para suas músicas", 15.));
         ui.horizontal(|ui| {
             if ui.button("Escolher pasta").clicked()
                 && let Some(p) = rfd::FileDialog::new()
@@ -1132,7 +1138,7 @@ impl App {
             ui.add(Label::new(s.destination.display().to_string()).truncate());
         });
         ui.horizontal(|ui| {
-            ui.label("Formato");
+            ui.label(bold("Qualidade do áudio", 14.));
             for f in ["mp3", "m4a", "opus"] {
                 ui.selectable_value(&mut s.audio_format, f.into(), f.to_uppercase());
             }
@@ -1151,6 +1157,8 @@ impl App {
                 }
             });
         }
+        ui.separator();
+        ui.label(bold("Tags e nomes", 15.));
         ui.horizontal_wrapped(|ui| {
             for (k, t) in [
                 ("title", "Título"),
@@ -1186,9 +1194,10 @@ impl App {
                 ui.selectable_value(&mut s.theme, k.into(), t);
             }
         });
+        ui.label(bold("Pequenas conveniências", 15.));
         ui.checkbox(
             &mut s.auto_paste,
-            "Colar link do YouTube ao voltar para o aplicativo",
+            "Iniciar ao colar ou soltar um link válido",
         );
         ui.checkbox(
             &mut s.notifications,
@@ -1196,8 +1205,48 @@ impl App {
         );
         ui.checkbox(&mut s.history, "Guardar histórico das últimas 100 músicas");
         ui.separator();
-        ui.strong(format!("YTMusicRush {VERSION}"));
+        ui.label(bold("Atualizações do YTMusicRush", 15.));
+        ui.small(format!("Versão {VERSION} • Releases públicas do GitHub"));
         ui.checkbox(&mut s.check_app_updates, "Verificar atualizações ao abrir");
+        let file = self.path.with_file_name("github-access.bin");
+        if !self.isolated {
+            panel(ui).show(ui, |ui| {
+                ui.collapsing("Acesso opcional ao GitHub", |ui| {
+                    ui.small("Usado somente se a consulta pública atingir o limite do GitHub.");
+                    let mut cli = s
+                        .extra
+                        .get("useGitHubCli")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                    if ui
+                        .checkbox(&mut cli, "Usar sessão local do GitHub CLI")
+                        .changed()
+                    {
+                        s.extra.insert("useGitHubCli".into(), json!(cli));
+                    }
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.token)
+                            .password(true)
+                            .hint_text("Token pessoal opcional"),
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.button("Salvar token").clicked() {
+                            self.notice = match credentials::save(&file, &self.token) {
+                                Ok(()) => "Token protegido pelo Windows.".into(),
+                                Err(e) => e.to_string(),
+                            };
+                            self.token.clear()
+                        }
+                        if file.is_file() && ui.button("Remover token").clicked() {
+                            self.notice = match std::fs::remove_file(&file) {
+                                Ok(()) => "Token removido.".into(),
+                                Err(e) => e.to_string(),
+                            }
+                        }
+                    });
+                });
+            });
+        }
         for (k, label) in [
             (Kind::App, "Aplicativo"),
             (Kind::Engine, "yt-dlp"),
@@ -1228,6 +1277,8 @@ impl App {
         if let Some(r) = self.release.clone()
             && primary(ui, &format!("Atualizar para {}", r.version))
         {
+            self.draft = None;
+            self.token.clear();
             self.dialog = Some(Dialog::Update(r))
         }
         ui.horizontal_wrapped(|ui| {
@@ -1247,6 +1298,10 @@ impl App {
                             .join(" • "),
                     )
                 })
+            }
+            if ui.button("Copiar diagnóstico").clicked() {
+                ui.ctx()
+                    .copy_text(format!("YTMusicRush {VERSION} • {}", self.notice))
             }
             if ui.button("Pasta da extensão").clicked() {
                 let _ = open::that_detached(home().join("ChromeExtension"));
