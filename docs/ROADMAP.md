@@ -1,10 +1,10 @@
 # Plano de melhorias — YTMusicRush
 
-## Revisão 2.0.1 em Rust — pré-release
+## Revisão 2.0.1 em Rust — estável
 
 A migração da 1.3.14 para a 2.0.0 e o retorno foram exercitados em VM Windows. O teste revelou a dependência de OpenGL 2.0 da primeira pré-release. A revisão 2.0.1 usa wgpu com suporte a DirectX 12. A [validação do pacote](https://github.com/HeliumMarcos/YTMusicRush/actions/runs/51364194932) confirmou a instalação limpa com Chromium e a troca direta da 1.3.14 para a 2.0.1 sem driver adicional, incluindo o retorno à versão anterior. A fila mantém a hierarquia compacta da 1.3.14, recupera o arraste entre faixas, a remoção em andamento, o progresso em pausa e a duração. A repetição evita duplicatas ativas. Os perfis e o histórico continuam no formato v3.
 
-O desktop também recupera a entrada de links por arraste, notificações agrupadas, preferências com cancelamento, diagnóstico copiável e acesso opcional ao GitHub. Os testes locais cobrem downloads reais nos três formatos, retomada de transferência interrompida, seleção com faixas indisponíveis e recuperação da troca de ferramentas. A [matriz de validação](RUST.md) descreve os cenários, as diferenças visuais e os testes manuais pendentes antes de mudar o canal estável.
+O desktop também recupera a entrada de links por arraste, notificações agrupadas, preferências com cancelamento, diagnóstico copiável e acesso opcional ao GitHub. Os testes locais cobrem downloads reais nos três formatos, retomada de transferência interrompida, seleção com faixas indisponíveis e recuperação da troca de ferramentas. A [matriz de validação](RUST.md) descreve os cenários, as diferenças visuais e os testes manuais pendentes. A [2.0.1](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v2.0.1) foi publicada como versão estável. A API pública de releases, o acesso ao instalador e as somas SHA-256 foram conferidos sem login.
 
 ## Geração 2.0.0 em Rust — pré-release
 

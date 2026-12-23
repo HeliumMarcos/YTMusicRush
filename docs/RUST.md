@@ -1,6 +1,6 @@
 # YTMusicRush 2.0.1 para Windows x64
 
-A 2.0.1 é uma pré-release. O instalador usa a mesma pasta e o mesmo registro do Chrome da 1.3.14. A instalação manual substitui a versão em uso. Para avaliar sem instalar, use o pacote gerado pelo build com `--data-dir` apontando para uma pasta de teste. A distribuição inclui a extensão JavaScript, o conector Rust e as ferramentas externas. A interface usa egui e wgpu com suporte ao DirectX 12. Os projetos C# continuam no repositório como referência de compatibilidade, fora do build da versão 2.
+A 2.0.1 é a versão estável. O instalador usa a mesma pasta e o mesmo registro do Chrome da 1.3.14. A instalação manual substitui a versão em uso. Para avaliar sem instalar, use o pacote gerado pelo build com `--data-dir` apontando para uma pasta de teste. A distribuição inclui a extensão JavaScript, o conector Rust e as ferramentas externas. A interface usa egui e wgpu com suporte ao DirectX 12. Os projetos C# continuam no repositório como referência de compatibilidade, fora do build da versão 2.
 
 ## Dados e retorno à 1.3.14
 
@@ -40,7 +40,7 @@ O app recebe links por arraste de texto Unicode, pelo botão de colagem e pelo t
 
 As configurações têm Salvar e Cancelar. Salvar ou remover o token tem efeito imediato. Quando a consulta pública atinge o limite, o app pode usar o token protegido pelo Windows ou, se habilitado, a sessão do GitHub CLI. O modo isolado oculta esse painel.
 
-## Antes de promover para estável
+## Validações e melhorias pendentes
 
 - Conferir acessibilidade com NVDA, escalas de tela e compatibilidade com drivers gráficos antigos. A barra de título é nativa e o painel lateral de configurações foi reorganizado.
 - Conferir manualmente arraste a partir de diferentes navegadores, notificações com o modo Não incomodar e playlists reais com restrições de acesso.
