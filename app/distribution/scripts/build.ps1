@@ -1,34 +1,51 @@
-param([string]$Configuration = 'Release', [string]$Runtime = 'win-x64', [switch]$Installer, [switch]$SkipTests, [string]$Dotnet)
+param([switch]$Installer,[switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
-if (-not $Dotnet) { $localSdk = Join-Path $projectRoot 'work\tools\dotnet\dotnet.exe'; $Dotnet = if (Test-Path -LiteralPath $localSdk) { $localSdk } else { 'dotnet' } }
-$appVersion = ([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'app/Directory.Build.props') -Raw)).Project.PropertyGroup.Version
+$Runtime = 'win-x64'
+if (Test-Path "$projectRoot\work\tools\cargo\bin\cargo.exe") {
+    $env:CARGO_HOME = "$projectRoot\work\tools\cargo"
+    $env:RUSTUP_HOME = "$projectRoot\work\tools\rustup"
+    $env:Path = "$env:CARGO_HOME\bin;$env:Path"
+}
 Push-Location $projectRoot
 try {
-    if (-not $SkipTests) { & $Dotnet test app/YTMusicRush.slnx -c $Configuration --nologo --verbosity minimal; if ($LASTEXITCODE -ne 0) { throw 'Os testes falharam.' } }
+    $manifest = 'app/rust/Cargo.toml'
+    $metadata = cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc --manifest-path $manifest | ConvertFrom-Json -AsHashtable -Depth 100
+    if ($LASTEXITCODE) { throw 'Falha na leitura de Cargo.lock.' }
+    $appVersion = ($metadata.packages | Where-Object { $_.name -eq 'ytmusicrush' }).version
     if (-not $SkipTests) {
+        cargo test --locked --release --manifest-path $manifest
+        if ($LASTEXITCODE) { throw 'Falha nos testes Rust.' }
         $nodePath = Join-Path $projectRoot 'bin\node.exe'; if (-not (Test-Path -LiteralPath $nodePath)) { $nodePath = 'node' }
         & $nodePath --test app/extensions/tests/messages.test.mjs app/extensions/tests/diagnostics.test.mjs app/extensions/tests/local-updates.test.mjs; if ($LASTEXITCODE -ne 0) { throw 'Os testes da extensão falharam.' }
     }
-    $publishPath = Join-Path $projectRoot ('artifacts\publish\' + $Runtime)
-    & $Dotnet publish app/YTMusicRush.App/YTMusicRush.App.csproj -c $Configuration -r $Runtime --self-contained true -p:PublishSingleFile=false -o $publishPath --nologo
-    if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do aplicativo.' }
-    if ($Runtime -eq 'win-x64') {
-        $bridgePath = Join-Path $projectRoot 'artifacts\publish\bridge-win-x64'
-        & $Dotnet publish app/YTMusicRush.Bridge/YTMusicRush.Bridge.csproj -c $Configuration -r $Runtime --self-contained true -o $bridgePath --nologo
-        if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do conector do Chrome.' }
-        # The console host and desktop app load the same self-contained runtime and Core assembly.
-        foreach ($name in @('YTMusicRush.Bridge.exe','YTMusicRush.Bridge.dll','YTMusicRush.Bridge.deps.json','YTMusicRush.Bridge.runtimeconfig.json')) {
-            Copy-Item -LiteralPath (Join-Path $bridgePath $name) -Destination $publishPath -Force
+    cargo build --release --locked --manifest-path $manifest
+    if ($LASTEXITCODE) { throw 'Falha na compilação Rust.' }
+    $publishPath = Join-Path $projectRoot "artifacts\publish\rust-$appVersion"
+    New-Item -ItemType Directory -Path $publishPath -Force | Out-Null
+    Copy-Item app/rust/target/release/desktop.exe "$publishPath\YTMusicRush.exe" -Force
+    Copy-Item app/rust/target/release/bridge.exe "$publishPath\YTMusicRush.Bridge.exe" -Force
+    $notices = [Text.StringBuilder]::new()
+    foreach ($pkg in ($metadata.packages | Sort-Object name,version)) {
+        [void]$notices.AppendLine("==== $($pkg.name) $($pkg.version) • $($pkg.license) • $($pkg.repository) ====")
+        Get-ChildItem -LiteralPath (Split-Path $pkg.manifest_path) -File | Where-Object Name -Match '^(LICENSE|COPYING|NOTICE|UNLICENSE)' | ForEach-Object {
+            [void]$notices.AppendLine([IO.File]::ReadAllText($_.FullName))
         }
+    }
+    if ($Runtime -eq 'win-x64') {
         & (Join-Path $PSScriptRoot 'restore-tools.ps1') -BuildCompiler:$Installer
+        if (-not $SkipTests) {
+            cargo test --locked --release --manifest-path $manifest --bin desktop offline_media -- --ignored
+            if ($LASTEXITCODE) { throw 'Falha na validação de áudio.' }
+        }
         $destinationTools = Join-Path $publishPath 'tools'
         New-Item -ItemType Directory -Path $destinationTools -Force | Out-Null
         foreach ($name in @('yt-dlp.exe','ffmpeg.exe','ffprobe.exe','node.exe')) { Copy-Item -LiteralPath (Join-Path $projectRoot ('bin\' + $name)) -Destination (Join-Path $destinationTools $name) -Force }
     }
     $licensePath = Join-Path $publishPath 'licenses'; New-Item -ItemType Directory -Path $licensePath -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $projectRoot 'app/LICENSE') -Destination (Join-Path $licensePath 'YTMusicRush-LICENSE.txt') -Force
-    Copy-Item -Path (Join-Path $projectRoot 'app/distribution/licenses/*') -Destination $licensePath -Force
+    [IO.File]::WriteAllText((Join-Path $licensePath "RUST-NOTICES.txt"), $notices.ToString())
+    Copy-Item -Path (Join-Path $projectRoot 'app/distribution/licenses/*') -Exclude 'AVALONIA*','DOTNET*','HARFBUZZ*','INTER-*','SKIASHARP*' -Destination $licensePath -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'app/distribution/tools/manifest.json') -Destination (Join-Path $licensePath 'tools-manifest.json') -Force
     $extensionPath = Join-Path $publishPath 'ChromeExtension'
     New-Item -ItemType Directory -Path $extensionPath -Force | Out-Null

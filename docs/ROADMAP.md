@@ -1,5 +1,11 @@
 # Plano de melhorias — YTMusicRush
 
+## Geração 2.0.0 em Rust — pré-release
+
+O aplicativo e o conector Windows foram reescritos em Rust, com fila virtualizada, processos de mídia, perfis, playlists, biblioteca v3 e atualizações. O empacotamento usa Cargo e NSIS. A extensão Chrome e as ferramentas de mídia externas foram mantidas. A [validação da migração](RUST.md) registra limites e critérios para promover uma versão estável.
+
+## Histórico da série 1.x
+
 Planejamento consolidado até a versão 1.3.14. Entregas por etapa, com testes e instalador versionado. Etapas 1 a 6 entregues; revisão principal da etapa 3 publicada em 1.3.7. Entregas principais da etapa 7 concluídas em 1.3.6, com FFmpeg/ffprobe incluídos atualizados para 9.0.2 em 1.3.8. Assinatura depende de certificado e a loja de preparação/revisão próprias. A etapa 8 continua opcional. Os instaladores são entregues para instalação manual, sem executá-los neste computador.
 
 | Etapa | Prioridade | Entrega | Critério para concluir | Estado |

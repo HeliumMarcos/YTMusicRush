@@ -3,9 +3,11 @@
 <div align="center">
   <h1>YTMusicRush</h1>
   <p>Baixe áudio do YouTube no Windows, com fila e integração com o Chrome.</p>
-  <p><strong>Windows x64 · C# / .NET 10 · Avalonia 12 · MIT</strong></p>
+  <p><strong>Windows x64 · Rust · egui / eframe · MIT</strong></p>
   <p><a href="https://github.com/HeliumMarcos/YTMusicRush/releases"><strong>Baixar instalador</strong></a> · <a href="#primeiros-passos">Primeiros passos</a> · <a href="#documentação">Documentação</a></p>
 </div>
+
+> **2.0.0 em pré-lançamento.** O desktop e o conector foram reescritos em Rust. A versão estável de referência continua sendo a [1.3.14](https://github.com/HeliumMarcos/YTMusicRush/releases/tag/v1.3.14). As imagens e guias da série 1.x documentam o comportamento de origem. Consulte as [diferenças e os testes da 2.0](docs/RUST.md) antes de instalar.
 
 <details>
 <summary>Ver a interface do aplicativo</summary>
@@ -41,31 +43,14 @@ O instalador inclui o runtime .NET, yt-dlp, FFmpeg, ffprobe e Node.js.
 
 ## Compilar e testar
 
-Requer Windows x64, PowerShell 7 e .NET SDK 10.0.405 (ou feature band compatível, conforme `global.json`).
+Requer Windows x64, PowerShell 7, Rust estável MSVC, ferramentas de C++ do Visual Studio e Windows SDK. O script prepara as ferramentas portáteis, executa os testes, compila os dois executáveis e gera o instalador NSIS.
 
 ```powershell
-dotnet restore app/YTMusicRush.slnx --locked-mode --configfile app/NuGet.config
-dotnet test app/YTMusicRush.slnx -c Release
 ./app/distribution/scripts/restore-tools.ps1
-dotnet run --project app/YTMusicRush.App
-```
-
-Para gerar uma distribuição com runtime e ferramentas incluídas:
-
-```powershell
 ./app/distribution/scripts/build.ps1 -Installer
 ```
 
-Saídas: `artifacts/publish/win-x64/YTMusicRush.exe`, instalador em `artifacts/release/` e `SHA256SUMS.txt`. O compilador NSIS é extraído localmente em `work/tools/` quando necessário; não é instalado no sistema. O script valida checksums antes de usar ferramentas baixadas.
-
-Uma verificação de download real pode ser executada sem alterar o histórico normal:
-
-```powershell
-./artifacts/publish/win-x64/YTMusicRush.exe --verify-download "https://www.youtube.com/watch?v=jNQXAC9IVRw" --output "C:\Temp\YTMusicRush-Test"
-```
-
-Os workflows do GitHub verificam a solução e permitem gerar o instalador como artifact. A release publicada contém o instalador e o checksum. Não há credenciais ou ferramentas binárias no repositório.
-
+O instalador, a extensão e as somas SHA-256 ficam em `artifacts/release/`. Para experimentar o pacote em um perfil isolado após o build, abra `artifacts/publish/rust-2.0.0/YTMusicRush.exe --data-dir work/perfil-teste`. Este modo desativa o conector e a instalação de atualizações.
 ## Licença
 
 O código do YTMusicRush usa a [licença MIT](app/LICENSE). As ferramentas e bibliotecas distribuídas mantêm suas [licenças próprias](app/distribution/licenses/THIRD-PARTY.md). Baixe conteúdos que você tenha autorização para salvar.

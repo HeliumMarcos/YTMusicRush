@@ -11,14 +11,12 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
-      - run: Copy-Item app/global.json global.json
-        shell: pwsh
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.405'
-          cache: true
-          cache-dependency-path: '**/packages.lock.json'
-      - run: dotnet restore app/YTMusicRush.slnx --locked-mode --configfile app/NuGet.config
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: cargo fmt --manifest-path app/rust/Cargo.toml --check
+      - run: cargo test --locked --release --manifest-path app/rust/Cargo.toml
+      - run: cargo build --locked --release --manifest-path app/rust/Cargo.toml
+
       - uses: actions/setup-node@v7
         with:
           node-version: '26.15.1'
@@ -28,10 +26,5 @@ jobs:
       - run: npx playwright install chromium --no-shell
         working-directory: app/extensions
       - run: node app/extensions/tests/browser-check.mjs
+
       - run: node app/extensions/tests/local-update-browser.mjs
-      - run: dotnet test app/YTMusicRush.slnx -c Release --no-restore --logger "trx;LogFileName=tests.trx"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: test-results
-          path: '**/TestResults/*.trx'
